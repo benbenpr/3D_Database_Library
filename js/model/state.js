@@ -1,0 +1,45 @@
+// Shared mutable state read/written across multiple view/controller files.
+// Feature-local state (used within a single file) lives next to the code that
+// owns it instead of being duplicated in here.
+
+const tableObjects = {};
+const interactiveMeshes = [];
+let incomingRelationsIndex = {}; // tableName -> [{ from_table, foreign_key }] (who references this table)
+
+let libraryRoomGroup = null;
+let roomBounds = { width: 300, depth: 300 };
+let obstacles = []; // colliders: { x, z, radius } or { x, z, halfW, halfD }
+
+// viewMode: 'walking' (free-roam) | 'transitioning' (camera animating) | 'shelf' (inspecting shelf, books clickable) | 'book' (a book is open)
+let viewMode = 'walking';
+
+const mouseNDC = new THREE.Vector2();
+
+const player = {
+    position: new THREE.Vector3(0, 0, 18),
+    velocity: new THREE.Vector3(),
+    height: 1.7,
+    speed: 12.0,
+    isFirstPerson: true
+};
+let isPointerLocked = false;
+let pitch = 0;
+let yaw = 0;
+
+// Selected-table info panel chat (Ask about this table / Quiz Me)
+let currentSelectedTable = null;
+let chatHistory = []; // [{ role: 'user'|'assistant', content }]
+let chatPending = false;
+let chatMode = 'chat'; // 'chat' | 'quiz'
+
+// Whole-database quiz/chat (computer GUI tabs) — dbQuizHistory is reset from
+// build3DLibrary() when a new schema is loaded, which is why it lives here
+// rather than local to its controller.
+let dbQuizHistory = [];
+let dbQuizPending = false;
+let dbChatHistory = [];
+let dbChatPending = false;
+
+// SQL Console AI Assist chat
+let sqlAiHistory = [];
+let sqlAiPending = false;

@@ -1,0 +1,2032 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    overflow: hidden;
+    background-color: #0d0d11;
+    color: #fff;
+}
+
+/* --- Themed scrollbars (chat panels, notes, quiz messages, etc.) --- */
+* {
+    scrollbar-width: auto;
+    scrollbar-color: rgba(212, 175, 55, 0.85) rgba(255, 255, 255, 0.08);
+}
+
+*::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+*::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+}
+
+*::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 55, 0.85);
+    border-radius: 6px;
+    border: 2px solid rgba(255, 255, 255, 0.08);
+    background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: #d4af37;
+    border: 2px solid rgba(255, 255, 255, 0.08);
+    background-clip: padding-box;
+}
+
+#scene-vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* --- HOME SCREEN --- */
+#home-screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: linear-gradient(rgba(10, 8, 12, 0.65), rgba(10, 8, 12, 0.85)),
+                url('/objects/backgrounds/bg.jpg') no-repeat center center/cover;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly; /* Even spacing across full height */
+    align-items: center;
+    padding: 20px 20px; /* Reduced vertical padding to allow flex spacing to work */
+    z-index: 100;
+    transition: opacity 0.8s ease, visibility 0.8s;
+}
+
+.home-header {
+    margin-bottom: 0;
+}
+
+.home-header h1 {
+    font-size: 2.2rem; /* Slightly smaller title to save vertical space */
+    letter-spacing: 2px;
+    color: #00d2ff;
+    text-transform: uppercase;
+    text-shadow: 0 0 15px rgba(0, 210, 255, 0.5);
+}
+
+.home-main {
+    text-align: center;
+    background: rgba(18, 14, 24, 0.8);
+    padding: 28px 40px; /* Reduced vertical padding from 40px to 28px */
+    border-radius: 16px;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+    max-width: 650px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.home-main h2 {
+    font-size: 1.8rem;
+    margin-bottom: 8px;
+    color: #fff;
+}
+
+.home-main p {
+    color: #ccc;
+    font-size: 0.95rem;
+    margin-bottom: 18px; /* Compacted text spacing */
+    line-height: 1.4;
+}
+
+/* --- COMPACT FEATURE CARDS --- */
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 10px 0 20px 0;
+    width: 100%;
+}
+
+.feature-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(212, 175, 55, 0.2);
+    border-radius: 10px;
+    padding: 12px 8px; /* Slightly tighter internal padding */
+    text-align: center;
+    transition: transform 0.2s;
+}
+
+.feature-icon {
+    font-size: 1.5rem;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.feature-card h3 {
+    font-size: 0.9rem;
+    color: #00d2ff;
+    margin-bottom: 4px;
+}
+
+.feature-card p {
+    font-size: 0.75rem;
+    color: #aaa;
+    margin-bottom: 0;
+    line-height: 1.3;
+}
+
+.home-footer {
+    font-size: 0.85rem;
+    color: #888;
+    text-align: center;
+    line-height: 1.4;
+}
+.upload-btn {
+    background: linear-gradient(135deg, #00d2ff, #0072ff);
+    color: white;
+    padding: 14px 28px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-block;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 15px rgba(0, 210, 255, 0.4);
+}
+
+.upload-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 210, 255, 0.6);
+}
+
+#sql-file {
+    display: none;
+}
+
+/* --- ENTER LIBRARY BUTTON --- */
+.enter-btn {
+    background: linear-gradient(135deg, #2ecc71, #27ae60);
+    color: white;
+    padding: 14px 32px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    display: none;
+    margin-top: 15px;
+    box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+}
+
+/* --- ANIMATED SPINNER --- */
+#loading-container {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 15px;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid rgba(0, 210, 255, 0.1);
+    border-left-color: #00d2ff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+#loading-text {
+    margin-top: 10px;
+    font-size: 0.95rem;
+    color: #00d2ff;
+    font-weight: 500;
+    letter-spacing: 1px;
+}
+
+.home-footer {
+    font-size: 0.9rem;
+    color: #888;
+    text-align: center;
+}
+
+.home-footer span {
+    color: #d4af37;
+}
+
+/* --- Small pill buttons, used inside the computer GUI tabs --- */
+.action-btn {
+    background: rgba(20, 20, 30, 0.85);
+    border: 1px solid #00d2ff;
+    color: #00d2ff;
+    padding: 10px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    backdrop-filter: blur(4px);
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+.action-btn:hover {
+    background: rgba(0, 210, 255, 0.15);
+}
+
+/* Small inline glyph used inside text buttons/labels in place of an emoji character */
+.btn-icon {
+    width: 13px;
+    height: 13px;
+    vertical-align: -2px;
+    margin-right: 6px;
+    display: inline-block;
+    object-fit: contain;
+}
+
+/* Downloaded SVG pictograms (objects/icons_svg) — plain black paths, inverted to
+   white so they read on the app's dark surfaces. Sized small/inline by default;
+   .svg-icon-lg is for standalone tile/feature icons. */
+.svg-icon {
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+    margin-right: 6px;
+    display: inline-block;
+    object-fit: contain;
+    filter: invert(1);
+}
+
+.svg-icon-lg {
+    width: 30px;
+    height: 30px;
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
+    filter: invert(1);
+}
+
+.app-icon-tile .svg-icon-lg {
+    width: 32px;
+    height: 32px;
+}
+
+#info-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(380px, 92vw);
+    display: none;
+    z-index: 10;
+    transition: transform 0.35s ease;
+}
+
+#info-panel.collapsed {
+    transform: translateX(100%);
+}
+
+#info-panel-content {
+    position: absolute;
+    inset: 0;
+    background: rgba(13, 10, 16, 0.94);
+    border-left: 1px solid #d4af37;
+    padding: 32px 26px;
+    backdrop-filter: blur(12px);
+    box-shadow: -12px 0 35px rgba(0, 0, 0, 0.7);
+    overflow-y: auto;
+}
+
+.panel-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 14px 0 18px;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.panel-tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #999;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: bold;
+    padding: 6px 4px 10px;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.panel-tab-btn:hover {
+    color: #ddd;
+}
+
+.panel-tab-btn.active {
+    color: #d4af37;
+    border-bottom-color: #d4af37;
+}
+
+.panel-tab-content {
+    display: none;
+}
+
+.panel-tab-content.active {
+    display: block;
+}
+
+#panel-data-summary {
+    color: #ccc;
+    font-size: 0.85rem;
+    margin-bottom: 12px;
+}
+
+#panel-data-table {
+    overflow-x: auto;
+}
+
+#info-panel-toggle {
+    position: absolute;
+    left: -34px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 64px;
+    background: rgba(13, 10, 16, 0.94);
+    border: 1px solid #d4af37;
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    color: #d4af37;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 11;
+}
+
+#info-panel-toggle:hover {
+    background: rgba(212, 175, 55, 0.2);
+}
+
+#info-panel-toggle img {
+    width: 12px;
+    height: 12px;
+    filter: invert(76%) sepia(44%) saturate(469%) hue-rotate(6deg) brightness(94%) contrast(91%);
+}
+
+#info-panel h3 {
+    color: #00d2ff;
+    margin-bottom: 12px;
+}
+
+#panel-columns {
+    list-style: none;
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-bottom: 15px;
+}
+
+#panel-columns li {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.9rem;
+}
+
+#panel-columns li .pk {
+    color: #f1c40f;
+    font-weight: bold;
+}
+
+.col-row-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 4px;
+}
+
+.col-badge {
+    font-size: 0.62rem;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    line-height: 1.5;
+}
+
+.badge-pk { background: rgba(241, 196, 15, 0.18); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.4); }
+.badge-ai { background: rgba(46, 204, 113, 0.18); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.4); }
+.badge-uq { background: rgba(0, 210, 255, 0.15); color: #00d2ff; border: 1px solid rgba(0, 210, 255, 0.4); }
+.badge-nn { background: rgba(231, 76, 60, 0.15); color: #e77c6c; border: 1px solid rgba(231, 76, 60, 0.4); }
+
+.col-default {
+    font-size: 0.68rem;
+    color: #999;
+    font-style: italic;
+    align-self: center;
+}
+
+#panel-relations {
+    margin-bottom: 15px;
+}
+
+#panel-relations h4 {
+    color: #d4af37;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.relation-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.82rem;
+    color: #00d2ff;
+    padding: 6px 0;
+}
+
+.relation-row-text {
+    flex: 1;
+}
+
+.relation-row.relation-incoming .relation-row-text {
+    color: #8ac9d6;
+}
+
+.relation-row.relation-empty {
+    color: #888;
+    font-style: italic;
+}
+
+.relation-highlight-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(212, 175, 55, 0.12);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    color: #d4af37;
+    padding: 4px 10px;
+    border-radius: 14px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.relation-highlight-btn:hover {
+    background: rgba(212, 175, 55, 0.25);
+    border-color: #d4af37;
+}
+
+.relation-highlight-btn img {
+    width: 11px;
+    height: 11px;
+    filter: invert(1);
+}
+
+#panel-indexes {
+    margin-bottom: 15px;
+}
+
+#panel-indexes h4, #panel-sample-data h4 {
+    color: #d4af37;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.index-row {
+    font-size: 0.82rem;
+    color: #ccc;
+    padding: 4px 0;
+}
+
+.index-row .index-name {
+    color: #2ecc71;
+    font-weight: bold;
+}
+
+#panel-sample-data {
+    margin-bottom: 15px;
+}
+
+.sample-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+    overflow-x: auto;
+    display: block;
+}
+
+.sample-data-table th, .sample-data-table td {
+    padding: 4px 8px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    white-space: nowrap;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sample-data-table th {
+    color: #d4af37;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 0.65rem;
+    letter-spacing: 0.4px;
+}
+
+.sample-data-table td {
+    color: #ccc;
+}
+
+.sample-data-note {
+    color: #888;
+    font-size: 0.72rem;
+    font-style: italic;
+    margin-top: 4px;
+}
+
+#ai-chat-section {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+}
+
+.ai-chat-heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.ai-chat-heading {
+    color: #00d2ff;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#ai-quiz-btn {
+    background: rgba(212, 175, 55, 0.15);
+    border: 1px solid #d4af37;
+    color: #d4af37;
+    padding: 3px 9px;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#ai-quiz-btn:hover {
+    background: rgba(212, 175, 55, 0.3);
+}
+
+#ai-quiz-btn.active {
+    background: rgba(212, 175, 55, 0.35);
+}
+
+#ai-chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 32vh;
+    overflow-y: auto;
+    padding: 8px;
+    margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+
+.ai-chat-hint {
+    color: #888;
+    font-size: 0.8rem;
+    font-style: italic;
+    text-align: center;
+    padding: 10px 4px;
+}
+
+.ai-chat-bubble {
+    max-width: 88%;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 0.83rem;
+    line-height: 1.4;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.ai-chat-bubble-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.ai-chat-save-btn {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.65;
+    transition: opacity 0.15s, background 0.15s;
+}
+
+.ai-chat-save-btn img {
+    width: 11px;
+    height: 11px;
+    filter: invert(1);
+}
+
+.ai-chat-save-btn:hover {
+    opacity: 1;
+    background: rgba(212, 175, 55, 0.25);
+}
+
+.ai-chat-save-btn.saved {
+    opacity: 1;
+    background: rgba(46, 204, 113, 0.35);
+}
+
+.ai-chat-user {
+    align-self: flex-end;
+    background: rgba(0, 210, 255, 0.18);
+    border: 1px solid rgba(0, 210, 255, 0.4);
+    color: #eafcff;
+    border-bottom-right-radius: 2px;
+}
+
+.ai-chat-assistant {
+    align-self: flex-start;
+    background: rgba(212, 175, 55, 0.14);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    color: #f1e9d2;
+    border-bottom-left-radius: 2px;
+}
+
+.ai-chat-typing {
+    color: #b8ac8a;
+    font-style: italic;
+}
+
+#ai-chat-form {
+    display: flex;
+    gap: 6px;
+}
+
+#ai-chat-input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #eee;
+    font-size: 0.85rem;
+}
+
+#ai-chat-input:focus {
+    outline: none;
+    border-color: #00d2ff;
+}
+
+#ai-chat-send {
+    background: #00d2ff;
+    color: #000;
+    border: none;
+    width: 38px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#ai-chat-send img {
+    width: 14px;
+    height: 14px;
+}
+
+#ai-chat-send:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* --- FEATURES GRID --- */
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin: 20px 0 25px 0;
+    width: 100%;
+}
+
+.feature-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(212, 175, 55, 0.2);
+    border-radius: 10px;
+    padding: 15px 10px;
+    text-align: center;
+    transition: transform 0.2s;
+}
+
+.feature-card:hover {
+    transform: translateY(-3px);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.feature-icon {
+    font-size: 1.8rem;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.feature-card h3 {
+    font-size: 0.95rem;
+    color: #00d2ff;
+    margin-bottom: 6px;
+}
+
+.feature-card p {
+    font-size: 0.78rem;
+    color: #aaa;
+    margin-bottom: 0;
+    line-height: 1.3;
+}
+
+/* --- BUTTONS LAYOUT --- */
+.action-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+}
+
+.secondary-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ddd;
+    padding: 14px 20px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.secondary-btn:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+}
+
+/* --- FAQ MODAL --- */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(6px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 200;
+}
+
+.modal-content {
+    background: #15111a;
+    border: 1px solid #d4af37;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 550px;
+    padding: 25px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 12px;
+    margin-bottom: 15px;
+}
+
+.modal-header h2 {
+    color: #00d2ff;
+    font-size: 1.4rem;
+}
+
+.close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    color: #aaa;
+    cursor: pointer;
+    opacity: 0.85;
+    transition: opacity 0.15s, transform 0.15s;
+}
+
+.close-btn img {
+    width: 15px;
+    height: 15px;
+    display: block;
+}
+
+.close-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+.modal-body details {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 6px;
+    margin-bottom: 10px;
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.modal-body summary {
+    font-weight: bold;
+    color: #e0e0e0;
+    cursor: pointer;
+}
+
+.modal-body details p {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: #aaa;
+    line-height: 1.4;
+}
+
+/* Adjust card max-width for new layout */
+.home-main {
+    max-width: 650px;
+}
+
+/* --- GAME HUD & CROSSHAIR --- */
+#crosshair {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    background-color: rgba(0, 210, 255, 0.8);
+    border: 1px solid #fff;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 50;
+    display: none;
+}
+
+#ingame-help-btn {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(15, 12, 18, 0.82);
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    border-radius: 20px;
+    padding: 8px 14px;
+    color: #d4af37;
+    font-size: 0.8rem;
+    font-weight: bold;
+    font-family: inherit;
+    backdrop-filter: blur(5px);
+    z-index: 12;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+#ingame-help-btn:hover {
+    background: rgba(212, 175, 55, 0.18);
+}
+
+/* --- Librarian welcome speech bubble --- */
+#librarian-bubble {
+    position: fixed;
+    display: none;
+    width: 300px;
+    transform: translate(-50%, calc(-100% - 14px));
+    background: rgba(15, 12, 18, 0.94);
+    border: 1px solid #d4af37;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    z-index: 30;
+    pointer-events: none;
+}
+
+#librarian-bubble.visible {
+    display: block;
+    pointer-events: auto;
+}
+
+.librarian-bubble-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #d4af37;
+    font-weight: bold;
+    font-size: 0.85rem;
+    margin-bottom: 6px;
+}
+
+.librarian-bubble-header img {
+    width: 15px;
+    height: 15px;
+    filter: invert(1);
+}
+
+#librarian-bubble p {
+    font-size: 0.8rem;
+    color: #eee;
+    line-height: 1.5;
+    margin-bottom: 10px;
+}
+
+#librarian-bubble p strong {
+    color: #00d2ff;
+}
+
+#librarian-bubble-dismiss {
+    background: #d4af37;
+    color: #1a1408;
+    border: none;
+    padding: 6px 16px;
+    border-radius: 16px;
+    font-weight: bold;
+    font-size: 0.78rem;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.librarian-bubble-tail {
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-top: 8px solid #d4af37;
+}
+
+.librarian-bubble-tail::before {
+    content: '';
+    position: absolute;
+    top: -9px;
+    left: -7px;
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 7px solid rgba(15, 12, 18, 0.94);
+}
+
+#ingame-help-btn img {
+    width: 14px;
+    height: 14px;
+    filter: invert(1);
+}
+
+/* --- PANEL HEADER ROW --- */
+.panel-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.panel-header-row h3 {
+    margin-bottom: 0;
+}
+
+/* --- SHELF INSPECT HINT --- */
+#shelf-hint {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 12, 18, 0.85);
+    border: 1px solid rgba(0, 210, 255, 0.4);
+    border-radius: 30px;
+    padding: 10px 18px;
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    z-index: 15;
+    backdrop-filter: blur(6px);
+    color: #ddd;
+    font-size: 0.85rem;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    max-width: calc(100vw - 40px);
+}
+
+/* --- COMPACT LAYOUT FOR SHORT VIEWPORTS --- */
+@media (max-height: 500px) {
+    #info-panel-content {
+        padding: 18px 20px;
+    }
+    #info-panel h3 {
+        font-size: 0.95rem;
+    }
+    #panel-columns {
+        max-height: 30vh;
+    }
+}
+
+#back-to-library-btn {
+    background: rgba(0, 210, 255, 0.15);
+    border: 1px solid #00d2ff;
+    color: #00d2ff;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: inline-flex;
+    align-items: center;
+}
+
+#back-to-library-btn:hover {
+    background: rgba(0, 210, 255, 0.3);
+}
+
+/* --- BOOK OPEN HINT / CLOSE BUTTON --- */
+#book-hint {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 15, 10, 0.88);
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    border-radius: 30px;
+    padding: 10px 18px;
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    z-index: 20;
+    backdrop-filter: blur(6px);
+    color: #ddd;
+    font-size: 0.85rem;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    max-width: calc(100vw - 40px);
+}
+
+#close-book-hint-btn {
+    background: rgba(212, 175, 55, 0.15);
+    border: 1px solid #d4af37;
+    color: #d4af37;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: inline-flex;
+    align-items: center;
+}
+
+#close-book-hint-btn:hover {
+    background: rgba(212, 175, 55, 0.3);
+}
+
+/* --- BOOK ATTRIBUTE OVERLAY (floats over the held-open book, draggable) --- */
+#book-detail-overlay {
+    position: fixed;
+    top: 16vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(380px, 90vw);
+    background: rgba(20, 15, 10, 0.82);
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    border-radius: 10px;
+    padding: 16px 22px;
+    display: none;
+    z-index: 18;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    pointer-events: auto;
+    text-align: left;
+}
+
+#book-detail-overlay.dragging {
+    transition: none;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+}
+
+#book-detail-drag-handle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    cursor: grab;
+    user-select: none;
+}
+
+#book-detail-overlay.dragging #book-detail-drag-handle {
+    cursor: grabbing;
+}
+
+.drag-grip {
+    color: #888;
+    font-size: 0.8rem;
+    letter-spacing: -2px;
+}
+
+#book-detail-overlay h3 {
+    color: #d4af37;
+    margin-bottom: 0;
+    font-size: 1.1rem;
+}
+
+#book-detail-table {
+    color: #999;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+}
+
+#book-detail-type {
+    font-size: 0.95rem;
+    color: #eee;
+    margin-bottom: 10px;
+}
+
+#book-detail-type .type-raw {
+    color: #888;
+    font-size: 0.72rem;
+    font-weight: normal;
+}
+
+#book-detail-badges {
+    margin-bottom: 4px;
+}
+
+#book-detail-overlay .book-detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.85rem;
+}
+
+#book-detail-overlay .book-detail-label {
+    color: #999;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.5px;
+}
+
+#book-detail-examples {
+    display: none;
+    margin-top: 6px;
+    font-size: 0.78rem;
+    color: #999;
+}
+
+#book-detail-examples .examples-label {
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.5px;
+    margin-right: 6px;
+}
+
+#book-detail-examples .example-value {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    padding: 1px 7px;
+    margin: 2px 3px 2px 0;
+    color: #ddd;
+    font-size: 0.76rem;
+}
+
+#book-detail-relation {
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: rgba(0, 210, 255, 0.08);
+    border: 1px solid rgba(0, 210, 255, 0.3);
+    border-radius: 6px;
+    font-size: 0.78rem;
+    color: #00d2ff;
+}
+
+#book-detail-relation .relation-highlight-btn {
+    margin-left: auto;
+}
+
+/* --- IN-SCENE COMPUTER GUI --- */
+#computer-gui {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 15;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: url('/objects/kenney_cursor-pack/PNG/Basic/Default/pointer_b.png') 4 2, auto;
+}
+
+#computer-gui.open {
+    display: flex;
+}
+
+#computer-gui-content {
+    width: min(920px, 94vw);
+    height: min(640px, 88vh);
+    background: rgba(10, 8, 12, 0.97);
+    border: 1px solid #d4af37;
+    border-radius: 12px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    transition: width 0.25s ease, height 0.25s ease;
+}
+
+#computer-gui-content.maximized {
+    width: 98vw;
+    height: 94vh;
+}
+
+#computer-gui-header {
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+    flex-shrink: 0;
+    gap: 10px;
+}
+
+#computer-gui-header-left {
+    flex: 1;
+    display: flex;
+    justify-content: flex-start;
+}
+
+#computer-gui-title {
+    flex: 1;
+    text-align: center;
+    color: #d4af37;
+    font-weight: bold;
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+}
+
+.computer-back-btn {
+    background: transparent;
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    color: #d4af37;
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    cursor: url('/objects/kenney_cursor-pack/PNG/Basic/Default/hand_point.png') 8 4, pointer;
+}
+
+.computer-back-btn:hover {
+    background: rgba(212, 175, 55, 0.15);
+}
+
+/* --- Window controls: minimize / maximize / close, like a real OS title bar --- */
+#computer-window-controls {
+    flex: 1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+}
+
+.win-ctrl-btn {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, transform 0.15s;
+    cursor: url('/objects/kenney_cursor-pack/PNG/Basic/Default/hand_point.png') 8 4, pointer;
+}
+
+.win-ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    transform: translateY(-1px);
+}
+
+.win-ctrl-btn img {
+    width: 11px;
+    height: 11px;
+    display: block;
+    object-fit: contain;
+}
+
+.win-ctrl-minimize img {
+    width: 11px;
+    height: 3px;
+    margin-top: 8px;
+}
+
+.win-ctrl-close:hover {
+    background: rgba(231, 76, 60, 0.4);
+}
+
+/* --- Boot / wake animation, played briefly each time the terminal opens --- */
+#computer-boot-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: #060507;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+}
+
+#computer-boot-screen.visible {
+    display: flex;
+}
+
+#computer-boot-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #d4af37;
+    font-weight: bold;
+    font-size: 1.1rem;
+    letter-spacing: 0.18em;
+}
+
+#computer-boot-logo img {
+    width: 22px;
+    height: 22px;
+    filter: invert(1);
+}
+
+#computer-boot-bar {
+    width: 200px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(212, 175, 55, 0.15);
+    overflow: hidden;
+}
+
+#computer-boot-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: #d4af37;
+    transition: width 0.75s ease;
+}
+
+/* --- Desktop area: wallpaper behind the home screen + open apps --- */
+#computer-desktop {
+    flex: 1;
+    /* Its own children need display:flex for #computer-gui-body's flex:1 to mean
+       anything — without it the whole height-constraint chain down to tab
+       content (e.g. #help-content) silently breaks, and overflowing content
+       gets clipped instead of becoming scrollable. The absolutely-positioned
+       overlay children (home screen, boot screen, loading) are unaffected
+       since position:absolute takes them out of flow either way. */
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(rgba(8, 6, 10, 0.72), rgba(8, 6, 10, 0.85)),
+        url('/objects/backgrounds/bg.jpg') no-repeat center center/cover;
+}
+
+/* --- Home screen: a grid of app icons, like a real desktop launcher.
+   A grid (rather than the old left-aligned flex row) spreads the icons
+   across the whole wallpaper area instead of clumping them in one corner. --- */
+#computer-home-screen {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-auto-rows: min-content;
+    align-content: center;
+    justify-items: center;
+    gap: 40px 24px;
+    padding: 40px 60px;
+    overflow: auto;
+}
+
+.app-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: url('/objects/kenney_cursor-pack/PNG/Basic/Default/hand_point.png') 8 4, pointer;
+}
+
+.app-icon-tile {
+    width: 68px;
+    height: 68px;
+    background: linear-gradient(160deg, rgba(45, 36, 22, 0.92), rgba(18, 14, 9, 0.95));
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.9rem;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.app-icon:hover .app-icon-tile {
+    transform: translateY(-4px) scale(1.05);
+    border-color: rgba(212, 175, 55, 0.85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 20px rgba(0, 210, 255, 0.3);
+}
+
+.app-icon-label {
+    color: #eee;
+    font-size: 0.78rem;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* --- Shown briefly while an app "launches" from the home screen --- */
+#computer-app-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(8, 6, 10, 0.88);
+    backdrop-filter: blur(3px);
+}
+
+#computer-app-loading.visible {
+    display: flex;
+}
+
+.app-loading-spinner {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 3px solid rgba(212, 175, 55, 0.2);
+    border-top-color: #d4af37;
+    animation: computer-spin 0.8s linear infinite;
+}
+
+@keyframes computer-spin {
+    to { transform: rotate(360deg); }
+}
+
+#computer-app-loading-label {
+    color: #d4af37;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+}
+
+#computer-gui-body {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    overflow: hidden;
+    padding: 16px 20px;
+    background: rgba(10, 8, 12, 0.94);
+}
+
+.computer-tab-panel {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    overflow: hidden;
+}
+
+.computer-tab-panel.active {
+    display: flex;
+}
+
+/* --- Restore pill for the minimized terminal, floats over the 3D scene --- */
+#computer-taskbar {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 14;
+    display: none;
+}
+
+#computer-taskbar.visible {
+    display: block;
+}
+
+#computer-taskbar-restore {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(10, 8, 12, 0.92);
+    border: 1px solid #d4af37;
+    color: #d4af37;
+    padding: 8px 16px;
+    border-radius: 24px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: bold;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    cursor: url('/objects/kenney_cursor-pack/PNG/Basic/Default/hand_point.png') 8 4, pointer;
+    animation: computer-taskbar-in 0.25s ease;
+}
+
+#computer-taskbar-restore:hover {
+    background: rgba(212, 175, 55, 0.18);
+}
+
+#computer-taskbar-restore img {
+    width: 14px;
+    height: 14px;
+    filter: invert(1);
+}
+
+@keyframes computer-taskbar-in {
+    from { transform: translateY(10px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.computer-tab-hint {
+    color: #999;
+    font-size: 0.85rem;
+}
+
+.computer-tab-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.computer-tab-toolbar-actions {
+    display: flex;
+    gap: 8px;
+}
+
+#sql-console-input {
+    width: 100%;
+    height: 70px;
+    flex-shrink: 0;
+    resize: vertical;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    color: #eee;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.9rem;
+    padding: 10px;
+}
+
+#sql-console-input:focus {
+    outline: none;
+    border-color: #00d2ff;
+}
+
+#sql-console-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+}
+
+#sql-console-run {
+    background: #00d2ff;
+    color: #000;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#sql-console-status {
+    font-size: 0.82rem;
+    color: #888;
+}
+
+#sql-console-status.sql-console-ok {
+    color: #2ecc71;
+}
+
+#sql-console-status.sql-console-error {
+    color: #e74c3c;
+}
+
+#sql-console-results {
+    flex: 1;
+    overflow: auto;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+#sql-console-results .sample-data-table th,
+#sql-console-results .sample-data-table td {
+    max-width: 220px;
+}
+
+/* --- Database quiz / database chat / SQL AI assist messages --- */
+#db-quiz-messages,
+#db-chat-messages,
+#sql-ai-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+
+/* --- Database quiz controls (Database Quiz tab) --- */
+#db-quiz-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+#db-quiz-start {
+    align-self: flex-start;
+    background: #00d2ff;
+    color: #000;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-weight: bold;
+    font-family: inherit;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+#db-quiz-form,
+#db-chat-form,
+#sql-ai-form {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#db-quiz-input,
+#db-chat-input,
+#sql-ai-input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #eee;
+    font-size: 0.85rem;
+}
+
+#db-quiz-input:focus,
+#db-chat-input:focus,
+#sql-ai-input:focus {
+    outline: none;
+    border-color: #00d2ff;
+}
+
+#db-quiz-send,
+#db-chat-send,
+#sql-ai-send {
+    background: #00d2ff;
+    color: #000;
+    border: none;
+    width: 38px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#db-quiz-send img,
+#db-chat-send img,
+#sql-ai-send img {
+    width: 14px;
+    height: 14px;
+    margin-right: 0;
+}
+
+#db-quiz-start:disabled,
+#db-quiz-send:disabled,
+#db-chat-input:disabled,
+#db-chat-send:disabled,
+#sql-ai-input:disabled,
+#sql-ai-send:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* --- SQL Console: AI Assist / History side panels --- */
+.sql-side-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    flex-shrink: 0;
+}
+
+.sql-side-panel.visible {
+    display: flex;
+}
+
+#sql-history-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px;
+}
+
+.sql-history-item {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 7px 9px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.sql-history-item:hover {
+    background: rgba(0, 210, 255, 0.1);
+    border-color: rgba(0, 210, 255, 0.35);
+}
+
+.sql-history-item-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 4px;
+}
+
+.sql-history-status {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.sql-history-status.ok {
+    background: #2ecc71;
+}
+
+.sql-history-status.error {
+    background: #e74c3c;
+}
+
+.sql-history-summary {
+    flex: 1;
+    font-size: 0.78rem;
+    color: #ccc;
+}
+
+.sql-history-time {
+    font-size: 0.72rem;
+    color: #777;
+}
+
+.sql-history-code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.78rem;
+    color: #00d2ff;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+}
+
+/* --- Help tab --- */
+#help-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-right: 4px;
+}
+
+.help-section h5 {
+    color: #d4af37;
+    font-size: 0.88rem;
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+}
+
+.help-section ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.help-section li {
+    font-size: 0.83rem;
+    color: #ddd;
+    line-height: 1.5;
+    padding-left: 14px;
+    position: relative;
+}
+
+.help-section li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(212, 175, 55, 0.7);
+}
+
+.help-section li strong {
+    color: #00d2ff;
+}
+
+.help-section code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.82em;
+}
+
+/* --- SQL Cheat Sheet tab --- */
+#cheatsheet-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-right: 4px;
+}
+
+.cheat-entry h5 {
+    color: #d4af37;
+    font-size: 0.88rem;
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+}
+
+.cheat-code {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #00d2ff;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin-bottom: 6px;
+}
+
+.cheat-entry p {
+    font-size: 0.8rem;
+    color: #ccc;
+    line-height: 1.5;
+}
+
+.cheat-entry code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    color: #eee;
+}
+
+/* --- SCHEMA MAP (ER diagram, lives inside the computer GUI) --- */
+#schema-map-canvas {
+    flex: 1;
+    position: relative;
+    overflow: auto;
+}
+
+/* --- NOTES TAB --- */
+#notes-textarea {
+    flex: 1;
+    width: 100%;
+    resize: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    color: #eee;
+    font-family: inherit;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    padding: 12px;
+}
+
+#notes-textarea:focus {
+    outline: none;
+    border-color: #00d2ff;
+}
+
+.schema-box {
+    position: absolute;
+    background: rgba(20, 15, 10, 0.92);
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.schema-box:hover {
+    border-color: #00d2ff;
+    transform: translateY(-2px);
+}
+
+.schema-box-title {
+    color: #d4af37;
+    font-weight: bold;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.schema-box-cols {
+    list-style: none;
+    font-size: 0.76rem;
+    color: #ccc;
+}
+
+.schema-box-cols li {
+    padding: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.schema-box-more {
+    color: #888;
+    font-style: italic;
+}

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D DB Library Visualizer</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- HOME SCREEN -->
+    <div id="home-screen">
+        <div class="home-header">
+            <h1>SQL 3D Library</h1>
+        </div>
+
+        <div class="home-main">
+            <h2>Welcome to DB Library</h2>
+            <p>Transform your SQL database schema into an interactive, room-scale 3D library.</p>
+
+            <!-- FEATURE HIGHLIGHTS GRID -->
+            <div class="features-grid">
+                <div class="feature-card">
+                    <span class="feature-icon"><img class="svg-icon-lg" src="/objects/icons_svg/books-svgrepo-com.svg" alt=""></span>
+                    <h3>3D Bookshelves</h3>
+                    <p>Tables become bookshelves and columns are individual books mapped by data types.</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-icon"><img class="svg-icon-lg" src="/objects/icons_svg/flash-on-svgrepo-com.svg" alt=""></span>
+                    <h3>Relation Highlights</h3>
+                    <p>Click a foreign key in a table's info panel to make the shelf it connects to glow.</p>
+                </div>
+                <div class="feature-card">
+                    <span class="feature-icon"><img class="svg-icon-lg" src="/objects/icons_svg/phonegap-bot-svgrepo-com.svg" alt=""></span>
+                    <h3>AI Explanations</h3>
+                    <p>Click any table to get instant schema insights powered locally by Ollama.</p>
+                </div>
+            </div>
+
+            <!-- ACTION BUTTONS -->
+            <div class="action-row">
+                <label for="sql-file" class="upload-btn" id="upload-label">
+                    Choose SQL File
+                </label>
+                <input type="file" id="sql-file" accept=".sql">
+
+                <button id="help-btn" class="secondary-btn">
+                    ❓ How it Works / FAQ
+                </button>
+            </div>
+
+            <!-- LOADING SPINNER -->
+            <div id="loading-container">
+                <div class="spinner"></div>
+                <div id="loading-text">Creating library...</div>
+            </div>
+
+            <!-- ENTER BUTTON -->
+            <button id="enter-btn" class="enter-btn">
+                Enter Library
+            </button>
+        </div>
+
+        <div class="home-footer">
+            <p>Powered by <span>Three.js</span> Supported by <span>Ollama AI</span></p>
+            <p style="margin-top: 4px;">Created by <span>Benjamim José Barbosa</span></p>
+        </div>
+    </div>
+
+    <!-- FAQ / HELP MODAL -->
+    <div id="faq-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Help & FAQ</h2>
+                <span id="close-faq" class="close-btn"><img src="/objects/kenney_ui-pack/PNG/Red/Default/icon_cross.png" alt="Close"></span>
+            </div>
+            <div class="modal-body">
+                <h3>Frequently Asked Questions</h3>
+                <br>
+                <details>
+                    <summary>What file formats are supported?</summary>
+                    <p>The app accepts standard <code>.sql</code> schema exports containing <code>CREATE TABLE</code> statements and foreign key constraints.</p>
+                </details>
+
+                <details>
+                    <summary>How are table colors determined?</summary>
+                    <p>Books in the shelves are color-coded: <strong>Gold</strong> for Primary Keys, <strong>Green</strong> for Integers, and <strong>Red/Pink</strong> for Text/Varchar strings.</p>
+                </details>
+
+                <details>
+                    <summary>How do I navigate the 3D room?</summary>
+                    <p>Click the scene to lock the mouse, then use <strong>WASD</strong> or the <strong>arrow keys</strong> to walk and the <strong>mouse</strong> to look around. Press <strong>C</strong> to toggle first/third person, <strong>click</strong> to select a shelf or use the front-desk computer, and <strong>ESC</strong> to unlock the mouse.</p>
+                </details>
+
+                <details>
+                    <summary>How does the AI assistance work?</summary>
+                    <p>Selecting a bookshelf opens a panel with a chat box — ask it anything about that table and it's answered by a local Ollama instance, with the conversation kept as you go back and forth. Hit <strong><img class="svg-icon" src="/objects/icons_svg/target-svgrepo-com.svg" alt="">Quiz Me</strong> in that same panel to switch to an interactive quiz that asks you questions about the table and grades your answers.</p>
+                </details>
+
+                <details>
+                    <summary>Can I run real SQL queries?</summary>
+                    <p>Yes — any <code>INSERT</code>, <code>CREATE INDEX</code> and <code>CREATE VIEW</code> statements in your file are loaded into a real in-browser SQLite database. Walk up to the <strong><img class="svg-icon" src="/objects/icons_svg/terminal-svgrepo-com.svg" alt="">computer on the front desk</strong> and click it, then open the <strong>SQL Console</strong> tab to write and run your own <code>SELECT</code>/<code>JOIN</code> queries against it. A table's info panel also shows its sample rows and indexes.</p>
+                </details>
+
+                <details>
+                    <summary>How do I see the whole schema at once, and quiz myself on it?</summary>
+                    <p>Open the <strong><img class="svg-icon" src="/objects/icons_svg/terminal-svgrepo-com.svg" alt="">front-desk computer</strong> and pick the <strong>Schema Map</strong> tab for a top-down diagram of every table and how their foreign keys connect (downloadable as a PNG), or the <strong>Database Quiz</strong> tab for questions covering the whole schema instead of just one table.</p>
+                </details>
+
+                <details>
+                    <summary>Can I take notes while exploring?</summary>
+                    <p>Yes — the front-desk computer's <strong>Notes</strong> tab keeps a running scratchpad as you explore, downloadable as a <code>.txt</code> or <code>.pdf</code> file whenever you like.</p>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- IN-SCENE COMPUTER GUI (opened by clicking the terminal on the front desk) -->
+    <div id="computer-gui">
+        <div id="computer-gui-content">
+            <div id="computer-gui-header">
+                <div id="computer-gui-header-left">
+                    <button id="computer-home-btn" class="computer-back-btn" style="display:none;">
+                        <img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_w.png" alt="">Home
+                    </button>
+                </div>
+                <span id="computer-gui-title"><img class="svg-icon" src="/objects/icons_svg/terminal-svgrepo-com.svg" alt=""><span id="computer-gui-title-text">Library Terminal</span></span>
+                <div id="computer-window-controls">
+                    <button id="minimize-computer-gui" class="win-ctrl-btn win-ctrl-minimize" title="Minimize">
+                        <img src="/objects/kenney_ui-pack/PNG/Extra/Default/divider.png" alt="Minimize">
+                    </button>
+                    <button id="maximize-computer-gui" class="win-ctrl-btn win-ctrl-maximize" title="Maximize">
+                        <img src="/objects/kenney_ui-pack/PNG/Grey/Default/icon_outline_square.png" alt="Maximize">
+                    </button>
+                    <button id="close-computer-gui" class="win-ctrl-btn win-ctrl-close" title="Close">
+                        <img src="/objects/kenney_ui-pack/PNG/Red/Default/icon_cross.png" alt="Close">
+                    </button>
+                </div>
+            </div>
+
+            <div id="computer-desktop">
+                <!-- Brief "waking up" animation played each time the terminal is opened -->
+                <div id="computer-boot-screen">
+                    <div id="computer-boot-logo">
+                        <img src="/objects/icons_svg/terminal-svgrepo-com.svg" alt="">
+                        LIBRARY OS
+                    </div>
+                    <div id="computer-boot-bar"><div id="computer-boot-bar-fill"></div></div>
+                </div>
+
+                <div id="computer-home-screen">
+                    <div class="app-icon" data-tab="upload" data-label="Upload SQL">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/folder-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">Upload SQL</span>
+                    </div>
+                    <div class="app-icon" data-tab="schema-map" data-label="Schema Map">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/map-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">Schema Map</span>
+                    </div>
+                    <div class="app-icon" data-tab="console" data-label="SQL Console">
+                        <div class="app-icon-tile">🧪</div>
+                        <span class="app-icon-label">SQL Console</span>
+                    </div>
+                    <div class="app-icon" data-tab="notes" data-label="Notes">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/book-write-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">Notes</span>
+                    </div>
+                    <div class="app-icon" data-tab="quiz" data-label="Database Quiz">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/target-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">Database Quiz</span>
+                    </div>
+                    <div class="app-icon" data-tab="db-chat" data-label="Ask the Database">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/phonegap-bot-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">Ask the Database</span>
+                    </div>
+                    <div class="app-icon" data-tab="help" data-label="Help">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/book-opened-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">Help</span>
+                    </div>
+                    <div class="app-icon" data-tab="cheatsheet" data-label="SQL Cheat Sheet">
+                        <div class="app-icon-tile"><img class="svg-icon-lg" src="/objects/icons_svg/books-svgrepo-com.svg" alt=""></div>
+                        <span class="app-icon-label">SQL Cheat Sheet</span>
+                    </div>
+                </div>
+
+                <!-- Shown briefly while an app "launches" from the home screen -->
+                <div id="computer-app-loading">
+                    <div class="app-loading-spinner"></div>
+                    <span id="computer-app-loading-label">Loading…</span>
+                </div>
+
+                <div id="computer-gui-body">
+                    <div class="computer-tab-panel" id="tab-upload">
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/folder-svgrepo-com.svg" alt="">Upload a new schema</h4>
+                        <p class="computer-tab-hint">Replace the current library with a different <code>.sql</code> file.</p>
+                        <label for="sql-file-reload" class="action-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Extra/Default/icon_repeat_light.png" alt="">Choose SQL File</label>
+                        <input type="file" id="sql-file-reload" accept=".sql" style="display:none;">
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-schema-map">
+                        <div class="computer-tab-toolbar">
+                            <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/map-svgrepo-com.svg" alt="">Schema Map</h4>
+                            <button id="schema-map-download" class="action-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_s.png" alt="">Download PNG</button>
+                        </div>
+                        <div id="schema-map-canvas"></div>
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-console">
+                        <div class="computer-tab-toolbar">
+                            <h4 class="ai-chat-heading">🧪 SQL Console — practice queries against your uploaded schema</h4>
+                            <div class="computer-tab-toolbar-actions">
+                                <button type="button" id="sql-ai-toggle" class="action-btn"><img class="btn-icon" src="/objects/icons_svg/chat-chat-svgrepo-com.svg" alt="">AI Assist</button>
+                                <button type="button" id="sql-history-toggle" class="action-btn"><img class="btn-icon" src="/objects/icons_svg/book-opened-svgrepo-com.svg" alt="">History</button>
+                            </div>
+                        </div>
+
+                        <div id="sql-ai-panel" class="sql-side-panel">
+                            <div id="sql-ai-messages"></div>
+                            <form id="sql-ai-form" autocomplete="off">
+                                <input type="text" id="sql-ai-input" placeholder="Describe what you want to do…" autocomplete="off" disabled>
+                                <button type="submit" id="sql-ai-send" disabled><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_e.png" alt=""></button>
+                            </form>
+                        </div>
+
+                        <div id="sql-history-panel" class="sql-side-panel">
+                            <div id="sql-history-list"></div>
+                        </div>
+
+                        <textarea id="sql-console-input" placeholder="SELECT * FROM your_table;" spellcheck="false"></textarea>
+                        <div id="sql-console-actions">
+                            <button id="sql-console-run"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Extra/Default/icon_play_light.png" alt="">Run (Ctrl+Enter)</button>
+                            <span id="sql-console-status"></span>
+                        </div>
+                        <div id="sql-console-results"></div>
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-notes">
+                        <div class="computer-tab-toolbar">
+                            <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/book-write-svgrepo-com.svg" alt="">Notes</h4>
+                            <div class="computer-tab-toolbar-actions">
+                                <button id="notes-download-txt" class="action-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_s.png" alt="">.txt</button>
+                                <button id="notes-download-pdf" class="action-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_s.png" alt="">.pdf</button>
+                            </div>
+                        </div>
+                        <textarea id="notes-textarea" placeholder="Jot down notes while exploring the library…"></textarea>
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-quiz">
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/target-svgrepo-com.svg" alt="">Database Quiz — test yourself on the whole schema</h4>
+                        <div id="db-quiz-messages"></div>
+                        <div id="db-quiz-controls">
+                            <button type="button" id="db-quiz-start"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Extra/Default/icon_play_light.png" alt="">Start Quiz</button>
+                            <form id="db-quiz-form" autocomplete="off">
+                                <input type="text" id="db-quiz-input" placeholder="Type your answer…" autocomplete="off" disabled>
+                                <button type="submit" id="db-quiz-send" disabled><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_e.png" alt=""></button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-db-chat">
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/phonegap-bot-svgrepo-com.svg" alt="">Ask the Database — chat about the whole schema at once</h4>
+                        <div id="db-chat-messages"></div>
+                        <form id="db-chat-form" autocomplete="off">
+                            <input type="text" id="db-chat-input" placeholder="Ask a question about your database…" autocomplete="off" disabled>
+                            <button type="submit" id="db-chat-send" disabled><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_e.png" alt=""></button>
+                        </form>
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-help">
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/book-opened-svgrepo-com.svg" alt="">Help</h4>
+                        <div id="help-content">
+                            <section class="help-section">
+                                <h5>Moving around</h5>
+                                <ul>
+                                    <li><strong>WASD / Arrow keys</strong> — walk</li>
+                                    <li><strong>Mouse</strong> — look around (click the scene to lock the pointer)</li>
+                                    <li><strong>C</strong> — toggle first-person / third-person</li>
+                                    <li><strong>Click</strong> — select a bookshelf, open a book, or use the front-desk computer</li>
+                                    <li><strong>ESC</strong> — unlock the mouse (or close whatever's open)</li>
+                                </ul>
+                            </section>
+                            <section class="help-section">
+                                <h5>Exploring the library</h5>
+                                <ul>
+                                    <li>Each bookshelf is a table; each book is a column. Click a shelf to see its details, click a book to read that column's page.</li>
+                                    <li>A table's info panel has an <strong>Overview</strong> tab (columns, relations, indexes, triggers) and a <strong>Data</strong> tab (row count and the actual data).</li>
+                                    <li>Click the <strong>Highlight</strong> button next to a relation to make the shelf it refers to glow. Tables with no foreign keys say so.</li>
+                                    <li>Ask the panel's chat box anything about the table, or hit "Quiz Me" for questions about it specifically.</li>
+                                </ul>
+                            </section>
+                            <section class="help-section">
+                                <h5>The front-desk computer</h5>
+                                <ul>
+                                    <li><strong>Upload SQL</strong> — load a different <code>.sql</code> file</li>
+                                    <li><strong>Schema Map</strong> — a top-down diagram of every table and how they connect</li>
+                                    <li><strong>SQL Console</strong> — run real <code>SELECT</code>/<code>JOIN</code> queries, get AI help writing one, and browse your query history</li>
+                                    <li><strong>SQL Cheat Sheet</strong> — quick reference for the most common query patterns</li>
+                                    <li><strong>Notes</strong> — a scratchpad that saves automatically, downloadable as .txt/.pdf; chat answers can be saved here with one click too</li>
+                                    <li><strong>Database Quiz</strong> / <strong>Ask the Database</strong> — questions and free-form chat covering the whole schema at once</li>
+                                    <li>The window can be minimized (restores from a pill in the corner), maximized, or closed from the top-right buttons</li>
+                                </ul>
+                            </section>
+                        </div>
+                    </div>
+
+                    <div class="computer-tab-panel" id="tab-cheatsheet">
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/books-svgrepo-com.svg" alt="">SQL Cheat Sheet — common query patterns</h4>
+                        <div id="cheatsheet-content">
+                            <section class="cheat-entry">
+                                <h5>Pick columns</h5>
+                                <pre class="cheat-code">SELECT name, email FROM users;</pre>
+                                <p>Only pulls the columns you need, instead of every column with <code>*</code>.</p>
+                            </section>
+                            <section class="cheat-entry">
+                                <h5>Filter rows</h5>
+                                <pre class="cheat-code">SELECT * FROM orders
+WHERE status = 'shipped' AND total > 50;</pre>
+                                <p>Combine conditions with <code>AND</code>/<code>OR</code>; use <code>IN (...)</code> to match a list of values.</p>
+                            </section>
+                            <section class="cheat-entry">
+                                <h5>Sort and limit</h5>
+                                <pre class="cheat-code">SELECT * FROM orders
+ORDER BY created_at DESC
+LIMIT 10;</pre>
+                                <p>Newest 10 rows first. Drop <code>DESC</code> for ascending order.</p>
+                            </section>
+                            <section class="cheat-entry">
+                                <h5>Join two tables</h5>
+                                <pre class="cheat-code">SELECT orders.id, users.name
+FROM orders
+JOIN users ON orders.user_id = users.id;</pre>
+                                <p>Combines matching rows from both tables via the foreign key. Use <code>LEFT JOIN</code> instead of <code>JOIN</code> to keep rows from the first table even when there's no match.</p>
+                            </section>
+                            <section class="cheat-entry">
+                                <h5>Group and aggregate</h5>
+                                <pre class="cheat-code">SELECT user_id, COUNT(*) AS order_count
+FROM orders
+GROUP BY user_id
+HAVING COUNT(*) > 3;</pre>
+                                <p>One row per group. <code>COUNT</code>/<code>SUM</code>/<code>AVG</code>/<code>MIN</code>/<code>MAX</code> summarize each group; <code>HAVING</code> filters on the aggregate (where <code>WHERE</code> can't).</p>
+                            </section>
+                            <section class="cheat-entry">
+                                <h5>Add, change, remove rows</h5>
+                                <pre class="cheat-code">INSERT INTO users (name, email) VALUES ('Ana', 'ana@example.com');
+UPDATE users SET email = 'new@example.com' WHERE id = 1;
+DELETE FROM users WHERE id = 1;</pre>
+                                <p><code>UPDATE</code>/<code>DELETE</code> without a <code>WHERE</code> clause affects every row — always double-check it first.</p>
+                            </section>
+                            <section class="cheat-entry">
+                                <h5>Transactions</h5>
+                                <pre class="cheat-code">BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;</pre>
+                                <p>Groups statements so they all succeed or all roll back together — supported here, since the console runs on a real SQLite engine. Swap <code>COMMIT</code> for <code>ROLLBACK</code> to undo instead.</p>
+                            </section>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Minimized-terminal restore pill, floats over the 3D scene -->
+    <div id="computer-taskbar">
+        <button id="computer-taskbar-restore">
+            <img src="/objects/icons_svg/terminal-svgrepo-com.svg" alt="">
+            Library Terminal
+        </button>
+    </div>
+
+    <!-- SIDE INFO PANEL (slides open/closed via #info-panel-toggle) -->
+    <div id="info-panel">
+        <button id="info-panel-toggle" title="Minimize table info"><img src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_e.png" alt=""></button>
+        <div id="info-panel-content">
+            <div class="panel-header-row">
+                <h3 id="panel-title">Table</h3>
+                <span id="close-info-panel" class="close-btn"><img src="/objects/kenney_ui-pack/PNG/Red/Default/icon_cross.png" alt="Close"></span>
+            </div>
+
+            <div class="panel-tabs">
+                <button type="button" class="panel-tab-btn active" data-panel-tab="overview">Overview</button>
+                <button type="button" class="panel-tab-btn" data-panel-tab="data">Data</button>
+            </div>
+
+            <div class="panel-tab-content active" id="panel-tab-overview">
+                <ul id="panel-columns"></ul>
+                <div id="panel-relations"></div>
+                <div id="panel-indexes"></div>
+                <div id="panel-triggers"></div>
+                <div id="ai-chat-section">
+                    <div class="ai-chat-heading-row">
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/phonegap-bot-svgrepo-com.svg" alt="">Ask about this table</h4>
+                        <button type="button" id="ai-quiz-btn"><img class="svg-icon" src="/objects/icons_svg/target-svgrepo-com.svg" alt="">Quiz Me</button>
+                    </div>
+                    <div id="ai-chat-messages"></div>
+                    <form id="ai-chat-form" autocomplete="off">
+                        <input type="text" id="ai-chat-input" placeholder="Ask a question…" autocomplete="off">
+                        <button type="submit" id="ai-chat-send"><img src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_e.png" alt=""></button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="panel-tab-content" id="panel-tab-data">
+                <div id="panel-data-summary"></div>
+                <div id="panel-data-table"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHELF INSPECT HINT / BACK BUTTON -->
+    <div id="shelf-hint">
+        <span><img class="svg-icon" src="/objects/icons_svg/book-opened-svgrepo-com.svg" alt="">Click a book to inspect that member</span>
+        <button id="back-to-library-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_w.png" alt="">Back to Library</button>
+    </div>
+
+    <!-- BOOK OPEN HINT / CLOSE BUTTON -->
+    <div id="book-hint">
+        <span><img class="svg-icon" src="/objects/icons_svg/book-opened-svgrepo-com.svg" alt="">Reading — the page holds this attribute's details</span>
+        <button id="close-book-hint-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Red/Default/icon_cross.png" alt="">Close Book</button>
+    </div>
+
+    <!-- BOOK ATTRIBUTE OVERLAY (floats over the held-open book, draggable by its handle) -->
+    <div id="book-detail-overlay">
+        <div id="book-detail-drag-handle">
+            <span class="drag-grip">⠿⠿</span>
+            <h3 id="book-detail-title">Column</h3>
+        </div>
+        <div id="book-detail-table"></div>
+        <div id="book-detail-type"></div>
+        <div id="book-detail-badges" class="col-row-badges"></div>
+        <div class="book-detail-row" id="book-detail-default-row"><span class="book-detail-label">Default value</span><span id="book-detail-default"></span></div>
+        <div id="book-detail-examples"></div>
+        <div id="book-detail-relation"></div>
+    </div>
+
+    <!-- CINEMATIC VIGNETTE (purely decorative, sits over the 3D canvas) -->
+    <div id="scene-vignette"></div>
+
+    <!-- LIBRARIAN WELCOME SPEECH BUBBLE (tracks her position on screen; shown
+         once when entering the library) -->
+    <div id="librarian-bubble">
+        <div class="librarian-bubble-header">
+            <img src="/objects/icons_svg/chat-chat-svgrepo-com.svg" alt="">
+            <span>The Librarian</span>
+        </div>
+        <p>Welcome to the library! Click anywhere to look around — <strong>WASD</strong> to walk, <strong>mouse</strong> to look, <strong>C</strong> for first/third person, and <strong>click</strong> a shelf or the desk computer to use it. Press <strong>ESC</strong> any time to unlock the mouse, or the <strong>Help</strong> button in the corner for the full guide.</p>
+        <button type="button" id="librarian-bubble-dismiss">Got it</button>
+        <div class="librarian-bubble-tail"></div>
+    </div>
+
+    <!-- CROSSHAIR & IN-GAME HELP BUTTON (opens the Help & FAQ modal; controls
+         used to be shown as permanent on-screen text, now covered by the
+         librarian's welcome message and this button instead) -->
+    <div id="crosshair">
+
+    </div>
+    <button id="ingame-help-btn" title="Help & controls">
+        <img src="/objects/icons_svg/book-opened-svgrepo-com.svg" alt="">
+        Help
+    </button>
+
+    <!-- SCRIPTS -->
+    <!-- sql.js: WebAssembly SQLite, used to run the schema as a real, queryable database in-browser -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+    <!-- jsPDF: generates the downloadable .pdf for the Notes tab entirely client-side -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- GLTFLoader: loads the downloaded character models (objects/kenney_blocky-characters_20) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <!-- MTLLoader/OBJLoader: loads the downloaded chandelier model (objects/hanglamp_v2_L1...) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/MTLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <!-- Bloom post-processing pipeline (candle flames / neon connectors) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/Pass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+
+    <!-- Model -->
+    <script src="js/model/state.js"></script>
+    <script src="js/model/persistence.js"></script>
+    <script src="js/model/sqlDatabase.js"></script>
+    <script src="js/model/api.js"></script>
+
+    <!-- View -->
+    <script src="js/view/textures.js"></script>
+    <script src="js/view/sceneSetup.js"></script>
+    <script src="js/view/characters.js"></script>
+    <script src="js/view/computerProp.js"></script>
+    <script src="js/view/environment.js"></script>
+    <script src="js/view/library.js"></script>
+    <script src="js/view/panels.js"></script>
+    <script src="js/view/chatUI.js"></script>
+    <script src="js/view/schemaMap.js"></script>
+    <script src="js/view/computerGui.js"></script>
+    <script src="js/view/hud.js"></script>
+
+    <!-- Controller -->
+    <script src="js/controller/inputController.js"></script>
+    <script src="js/controller/interactionController.js"></script>
+    <script src="js/controller/chatController.js"></script>
+    <script src="js/controller/dbChatQuizController.js"></script>
+    <script src="js/controller/sqlConsoleController.js"></script>
+    <script src="js/controller/computerGuiController.js"></script>
+    <script src="js/controller/uploadController.js"></script>
+    <script src="js/controller/notesController.js"></script>
+    <script src="js/controller/hudController.js"></script>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
