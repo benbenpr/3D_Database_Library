@@ -471,8 +471,22 @@ function updateShelfHighlightPulse(elapsedTime) {
     ring.scale.setScalar(1 + pulse * 0.06);
 }
 
+// The info panel can be opened two ways: walking up to a shelf (enterShelfView
+// puts us in viewMode 'shelf'/'book', so closing needs the full camera-return +
+// pointer-lock dance that exitShelfView does) or clicking a table box on the
+// schema map (showTableDetails() is called directly, viewMode never leaves
+// 'walking', so exitShelfView's mode guard would just no-op and the panel would
+// never close). Route to the right one based on current viewMode.
+function closeInfoPanel() {
+    if (viewMode === 'shelf' || viewMode === 'book') {
+        exitShelfView();
+    } else {
+        document.getElementById('info-panel').style.display = 'none';
+    }
+}
+
 const closeInfoPanelBtn = document.getElementById('close-info-panel');
-if (closeInfoPanelBtn) closeInfoPanelBtn.addEventListener('click', exitShelfView);
+if (closeInfoPanelBtn) closeInfoPanelBtn.addEventListener('click', closeInfoPanel);
 
 const backToLibraryBtn = document.getElementById('back-to-library-btn');
 if (backToLibraryBtn) backToLibraryBtn.addEventListener('click', exitShelfView);
