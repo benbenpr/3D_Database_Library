@@ -494,6 +494,15 @@ if (infoPanelToggle) {
     });
 }
 
+document.querySelectorAll('.panel-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const tab = btn.dataset.panelTab;
+        document.querySelectorAll('.panel-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.panel-tab-content').forEach(el => el.classList.toggle('active', el.id === `panel-tab-${tab}`));
+        if (tab === 'data' && currentSelectedTable) renderPanelDataTab(currentSelectedTable.name);
+    });
+});
+
 // Draggable book attribute overlay
 function makeDraggable(el, handle) {
     let dragging = false;

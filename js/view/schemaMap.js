@@ -7,8 +7,44 @@ function edgePoint(center, halfW, halfH, dirX, dirY) {
     return { x: center.x + dirX * scale, y: center.y + dirY * scale };
 }
 
+// Click-and-drag panning for the schema map canvas (in addition to its native
+// scrollbars) — bound once per canvas element since renderSchemaMap() only
+// clears/rebuilds the SVG inside it, not the div itself.
+function bindSchemaMapPanning(canvas) {
+    if (canvas.dataset.panBound) return;
+    canvas.dataset.panBound = 'true';
+
+    let dragging = false;
+    let startX = 0, startY = 0, startScrollLeft = 0, startScrollTop = 0;
+
+    canvas.addEventListener('mousedown', (event) => {
+        // Let clicks on a table box (the <g> handlers) through untouched.
+        if (event.target.closest('g')) return;
+        dragging = true;
+        canvas.classList.add('panning');
+        startX = event.clientX;
+        startY = event.clientY;
+        startScrollLeft = canvas.scrollLeft;
+        startScrollTop = canvas.scrollTop;
+        event.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (event) => {
+        if (!dragging) return;
+        canvas.scrollLeft = startScrollLeft - (event.clientX - startX);
+        canvas.scrollTop = startScrollTop - (event.clientY - startY);
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        canvas.classList.remove('panning');
+    });
+}
+
 function renderSchemaMap() {
     const canvas = document.getElementById('schema-map-canvas');
+    bindSchemaMapPanning(canvas);
     canvas.innerHTML = '';
 
     const tableNames = Object.keys(tableObjects);
@@ -112,6 +148,10 @@ function renderSchemaMap() {
 
         const g = document.createElementNS(svgNS, 'g');
         g.style.cursor = 'pointer';
+        // The svg itself has pointer-events:none so empty space falls through to the
+        // pannable div beneath, but that's an inherited property — without this override
+        // a table box couldn't be clicked either.
+        g.style.pointerEvents = 'auto';
 
         const rect = document.createElementNS(svgNS, 'rect');
         rect.setAttribute('x', pos.x);
@@ -166,8 +206,6 @@ function renderSchemaMap() {
     });
 
     canvas.appendChild(svg);
-    canvas.style.minWidth = canvasW + 'px';
-    canvas.style.minHeight = canvasH + 'px';
 }
 
 function downloadBlob(blob, filename) {
