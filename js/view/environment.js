@@ -62,7 +62,8 @@ function createChandelier() {
         }
     });
 
-    const light = new THREE.PointLight(0xffb26a, 3.5 * PUNCTUAL_INTENSITY_SCALE, 30, 2);
+    // Hangs roughly 8 units above the floor of the hall it lights.
+    const light = new THREE.PointLight(0xffb26a, legacyToCandela(3.5, 30, 8, 1.5), 30, 2);
     light.position.set(0, 0, 0);
     light.castShadow = true;
     group.add(light);
@@ -78,7 +79,7 @@ function createChandelier() {
 // shadow map's depth precision on empty space far beyond anything this light
 // can even reach.
 function createChandelierLight(yOffset = 0) {
-    const light = new THREE.PointLight(0xffb26a, 3.5 * PUNCTUAL_INTENSITY_SCALE, 30, 2);
+    const light = new THREE.PointLight(0xffb26a, legacyToCandela(3.5, 30, 8, 1.5), 30, 2);
     light.position.set(0, yOffset, 0);
     light.castShadow = true;
     light.shadow.camera.near = 0.3;
@@ -219,12 +220,19 @@ function buildLibraryEnvironment(tableCount) {
     fitSkylightShadow(roomWidth, roomDepth);
     obstacles = [];
 
+    // Furniture-scale wood, kept for the desk and the smaller props.
     const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture, normalMap: woodNormalMap, normalScale: WOOD_NORMAL_SCALE, roughness: 0.5 });
+    // The walls and vault are the largest surfaces in the room and were sharing
+    // the furniture material, so a single tile was smeared across tens of units.
+    // These carry the same physical grain scale as the floor (see makeWoodMaterial).
+    const sideWallMat = makeWoodMaterial(roomDepth, wallHeight);
+    const endWallMat = makeWoodMaterial(roomWidth, wallHeight);
+    const vaultMat = makeWoodMaterial(roomWidth, roomDepth, { side: THREE.DoubleSide });
     const darkBeamMat = new THREE.MeshStandardMaterial({ color: 0x241609, roughness: 0.7 });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.2 });
 
     // Side walls
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1, wallHeight, roomDepth), woodMat);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1, wallHeight, roomDepth), sideWallMat);
     leftWall.position.set(-roomWidth / 2, wallHeight / 2, 0);
     libraryRoomGroup.add(leftWall);
 
@@ -233,7 +241,7 @@ function buildLibraryEnvironment(tableCount) {
     libraryRoomGroup.add(rightWall);
 
     // Front/back walls
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, wallHeight, 1), woodMat);
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, wallHeight, 1), endWallMat);
     backWall.position.set(0, wallHeight / 2, -roomDepth / 2);
     libraryRoomGroup.add(backWall);
 
@@ -251,14 +259,6 @@ function buildLibraryEnvironment(tableCount) {
 
     const extrudeSettings = { steps: 1, depth: roomDepth, bevelEnabled: false };
     const vaultGeo = new THREE.ExtrudeGeometry(archShapeGeo, extrudeSettings);
-    const vaultMat = new THREE.MeshStandardMaterial({
-        map: woodTexture,
-        normalMap: woodNormalMap,
-        normalScale: WOOD_NORMAL_SCALE,
-        roughness: 0.7,
-        side: THREE.DoubleSide
-    });
-
     const vaultCeiling = new THREE.Mesh(vaultGeo, vaultMat);
     vaultCeiling.position.set(0, wallHeight, -roomDepth / 2);
     vaultCeiling.receiveShadow = true;
@@ -271,7 +271,7 @@ function buildLibraryEnvironment(tableCount) {
     capShape.lineTo(-vaultRadius, 0);
     const capGeo = new THREE.ShapeGeometry(capShape);
 
-    const backCap = new THREE.Mesh(capGeo, woodMat);
+    const backCap = new THREE.Mesh(capGeo, endWallMat);
     backCap.position.set(0, wallHeight, -roomDepth / 2);
     libraryRoomGroup.add(backCap);
 
@@ -290,7 +290,7 @@ function buildLibraryEnvironment(tableCount) {
     portrait.position.set(0, wallHeight * 0.55, -roomDepth / 2 + 0.62);
     libraryRoomGroup.add(portrait);
 
-    const portraitLight = new THREE.SpotLight(0xffcf9e, 1.4 * PUNCTUAL_INTENSITY_SCALE, 9, Math.PI / 7, 0.6, 2);
+    const portraitLight = new THREE.SpotLight(0xffcf9e, legacyToCandela(1.4, 9, 2.5), 9, Math.PI / 7, 0.6, 2);
     portraitLight.position.set(0, wallHeight * 0.55 + 2.2, -roomDepth / 2 + 3);
     portraitLight.target = portrait;
     libraryRoomGroup.add(portraitLight);
@@ -635,10 +635,15 @@ function addWallSconce(group, wallX, y, z, facingSign, lit) {
 
     // Intensity/reach jitter, kept from the original: identical evenly-spaced
     // lights read as artificial, and real flames never match each other exactly.
+    // Reach is deliberately short. A long-range light this close to a large flat
+    // wall paints an enormous, near-uniform disc across it, which is what made
+    // the bays read as glowing blobs rather than as lit fixtures. Pulling the
+    // range in concentrates the falloff into a pool around the fixture and lets
+    // the wall fall off into dark between bays, which is what a real sconce does.
     const sconce = new THREE.PointLight(
         0xffb26a,
-        (1.1 + Math.random() * 0.6) * PUNCTUAL_INTENSITY_SCALE,
-        18 + Math.random() * 6,
+        legacyToCandela(1.6 + Math.random() * 0.7, 12, 2.0),
+        11 + Math.random() * 3,
         2
     );
     sconce.position.set(inner + facingSign * 1.1, y + 0.35, z);
@@ -950,7 +955,7 @@ function addWindow(group, wallX, y, z, facingSign, viewTexture, daytime, lit = t
     if (lit) {
         const winLight = new THREE.PointLight(
             daytime ? 0xbfe3ff : 0x30407a,
-            (daytime ? 1.2 : 0.7) * PUNCTUAL_INTENSITY_SCALE,
+            legacyToCandela(daytime ? 1.2 : 0.7, 16, 2.0),
             16,
             2
         );
@@ -1214,7 +1219,8 @@ function addSceneClutter(group, radius, shelfPositions = []) {
 
         const tableGroup = createDetailedTable(tableMat);
 
-        const tableLamp = new THREE.PointLight(0xffcf9e, 0.65 * PUNCTUAL_INTENSITY_SCALE, 8, 2);
+        // Only 0.8 units above the tabletop — the case the blanket scale blew out.
+        const tableLamp = new THREE.PointLight(0xffcf9e, legacyToCandela(0.65, 8, 0.8), 8, 2);
         tableLamp.position.set(0, 1.4, 0);
         tableGroup.add(tableLamp);
 

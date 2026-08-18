@@ -51,7 +51,8 @@ function createComputerProp() {
     screen.position.set(0, 0.42, 0.017);
     group.add(screen);
 
-    const screenGlow = new THREE.PointLight(0x1fb6ff, 0.6 * PUNCTUAL_INTENSITY_SCALE, 2.2, 2);
+    // 0.3 units from the screen it spills off; at room scale this read ~900x too hot.
+    const screenGlow = new THREE.PointLight(0x1fb6ff, legacyToCandela(0.6, 2.2, 0.4), 2.2, 2);
     screenGlow.position.set(0, 0.42, 0.3);
     group.add(screenGlow);
 

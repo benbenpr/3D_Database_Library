@@ -28,31 +28,83 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 // up from its old arbitrary value — see PUNCTUAL_INTENSITY_SCALE.
 renderer.physicallyCorrectLights = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+// Fitted the same way as PUNCTUAL_INTENSITY_SCALE: exposure was swept while
+// measuring the luminance distribution from four points in the hall. At 1.0 the
+// median pixel sits near 0.10, which is a legible histogram but reads as simply
+// too dark; past ~2.8 the shelf lights start clipping. 2.2 puts the median at
+// 0.16-0.24 with under 1% blown — dim and candlelit, but plainly readable.
+renderer.toneMappingExposure = 2.2;
 document.body.appendChild(renderer.domElement);
 
 // Back-fills anisotropy on the textures built before this renderer existed.
 applyMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
-// Converts the scene's old pre-physical light intensities into candela. Kept as a
-// named constant rather than folded into each call site so the original,
-// hand-tuned relative balance between the lights survives the change.
+// Single global trim applied on top of the per-light conversion below, so the
+// overall level can be dialled without disturbing the relative balance between
+// fixtures. Swept against the same luminance measurements as the exposure: at 1
+// the hall is correctly exposed but reads dim; past ~6 the monitor and shelf
+// lights start to run hot. This is the knob to reach for to taste — unlike the
+// old blanket multiplier it cannot reintroduce the close-range blowouts, because
+// each light keeps its own working-distance conversion.
+const ROOM_BRIGHTNESS = 5.0;
+
+// Converts one of the scene's old pre-physical intensities into candela.
 //
-// 4*PI is the nominal watt->candela convention, but it alone leaves the room far
-// too dark, because switching physicallyCorrectLights on also moves these lights
-// from decay 1-1.5 with a linear distance cutoff to true inverse-square. Over the
-// 5-15 unit distances this hall actually works at, that costs far more brightness
-// than the unit change gives back. The extra factor is fitted, not derived: light
-// intensity was swept while measuring the share of crushed (<2%) and blown (>98%)
-// pixels from four camera positions around the hall. Below ~5x the shelves keep
-// 10%+ of their pixels at pure black; above ~8x the shelf lights start to clip.
-const PUNCTUAL_INTENSITY_SCALE = 4 * Math.PI * 5;
+// A single global multiplier cannot do this job, which is what the first attempt
+// at this got wrong. The old lighting model fell off roughly linearly to a hard
+// cutoff at `distance`; physicallyCorrectLights replaces that with true
+// inverse-square. How much brightness that costs depends entirely on how far the
+// light sits from what it actually lights, and this scene spans two orders of
+// magnitude there: a chandelier works at ~8 units, a monitor's screen glow at
+// ~0.3. Applying the room-scale factor to the close-range lights made them about
+// 900x too bright — that is why the monitor and the reading tables blew out to
+// flat white while the hall itself still looked dim.
+//
+// So each light converts against its own working distance instead. `refDistance`
+// is where that light does its job: the height of a lamp above its table, the
+// gap from a sconce to its wall. The conversion reproduces the old model's
+// brightness at exactly that distance, and inverse-square takes over elsewhere.
+function legacyToCandela(oldIntensity, distance, refDistance, oldDecay = 1) {
+    const falloff = Math.pow(Math.max(0, 1 - refDistance / distance), oldDecay);
+    return oldIntensity * falloff * refDistance * refDistance * ROOM_BRIGHTNESS;
+}
+
 
 // Bloom post-processing (candle flames / neon connectors glow)
 let composer = null;
 let bloomPass = null;
 if (typeof THREE.EffectComposer !== 'undefined' && typeof THREE.UnrealBloomPass !== 'undefined') {
-    composer = new THREE.EffectComposer(renderer);
+    // EffectComposer's default render target is UnsignedByteType — 8 bits per
+    // channel, holding *linear* light values. Linear 0.0-0.1 covers most of a
+    // candlelit room and gets only ~25 of the available 256 codes, and the gamma
+    // pass at the end of this chain then stretches that sliver across half the
+    // display range. The result was heavy contour banding around every light,
+    // tinted, because each channel quantises at different levels.
+    //
+    // This was latent before colour management went in: without the gamma pass
+    // the darks stayed compressed and the banding stayed below the eye's
+    // threshold. Correcting the gamma is what made it visible, so the buffer has
+    // to carry the precision to match — half float gives the dark end orders of
+    // magnitude more resolution at negligible cost.
+    const composerTargetType = renderer.capabilities.isWebGL2 ||
+        renderer.extensions.has('EXT_color_buffer_half_float')
+        ? THREE.HalfFloatType
+        : THREE.UnsignedByteType;
+
+    if (composerTargetType === THREE.UnsignedByteType) {
+        console.warn('Half-float render targets unavailable; expect banding in dark gradients.');
+    }
+
+    const drawSize = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const composerTarget = new THREE.WebGLRenderTarget(drawSize.width, drawSize.height, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        type: composerTargetType,
+        encoding: THREE.LinearEncoding
+    });
+
+    composer = new THREE.EffectComposer(renderer, composerTarget);
     composer.addPass(new THREE.RenderPass(scene, camera));
     bloomPass = new THREE.UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
@@ -60,6 +112,25 @@ if (typeof THREE.EffectComposer !== 'undefined' && typeof THREE.UnrealBloomPass 
         0.55,  // radius
         0.78   // threshold: only the brightest emissive surfaces (flames, neon) bloom
     );
+    // UnrealBloomPass allocates its own eleven render targets (one bright-pass plus
+    // five mip levels, horizontal and vertical) and hardcodes their parameters
+    // without a `type`, so they all default to 8-bit as well. The glow is a wide,
+    // very low-amplitude gradient computed at successively halved resolutions and
+    // then upsampled — precisely the signal 8 bits cannot hold — which is what put
+    // the chunky concentric steps around the chandelier and across the vault.
+    // Reassigning the texture type and disposing forces reallocation at half float
+    // the next time each target is bound.
+    if (composerTargetType === THREE.HalfFloatType) {
+        const bloomTargets = [
+            bloomPass.renderTargetBright,
+            ...bloomPass.renderTargetsHorizontal,
+            ...bloomPass.renderTargetsVertical
+        ];
+        bloomTargets.forEach(target => {
+            target.texture.type = THREE.HalfFloatType;
+            target.dispose();
+        });
+    }
     composer.addPass(bloomPass);
     // renderer.outputEncoding only takes effect on materials three.js builds
     // itself, and only when drawing straight to the screen. The post chain ends
@@ -98,11 +169,11 @@ function createInteriorEnvTexture() {
 
     // v=0 is straight up, v=1 straight down.
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0.00, '#0a0704');   // vault, barely lit
-    grad.addColorStop(0.34, '#241505');   // upper wall
-    grad.addColorStop(0.50, '#6b3f14');   // sconce band, at the horizon
-    grad.addColorStop(0.66, '#2a1808');   // lower wall
-    grad.addColorStop(1.00, '#0d0805');   // floor bounce
+    grad.addColorStop(0.00, '#1c1410');   // vault, barely lit
+    grad.addColorStop(0.34, '#4a2e12');   // upper wall
+    grad.addColorStop(0.50, '#a8661f');   // sconce band, at the horizon
+    grad.addColorStop(0.66, '#543014');   // lower wall
+    grad.addColorStop(1.00, '#241a12');   // floor bounce
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
@@ -195,36 +266,58 @@ function applyTimeOfDay(daytime) {
         skylightMoon.color.setHex(0x7a6a55);
         skylightMoon.intensity = 0.35;
         ambientLight.color.setHex(0xffcfa0);
-        ambientLight.intensity = 0.10;
+        ambientLight.intensity = 0.22;
         hemiLight.color.setHex(0x8a6a4a);
         hemiLight.groundColor.setHex(0x2a1c10);
-        hemiLight.intensity = 0.18;
+        hemiLight.intensity = 0.34;
         scene.background.setHex(0x060508);
         scene.fog.color.setHex(0x060508);
     }
 }
 
-// The floor needs a far denser tiling than the furniture: the shared woodTexture
-// repeats 4x over whatever it is mapped to, which across a 300-unit plane stretched
-// a single 512px tile over 75 units and turned the grain into a blur. Cloning lets
-// the floor carry its own repeat without disturbing the shelves and walls.
-function floorTexture(source, repeat) {
+// The room's large surfaces need a far denser tiling than the furniture does.
+// The shared woodTexture repeats 4x over whatever it is mapped to, and box/plane
+// UVs run 0-1 per face regardless of the face's real size — so on a 300-unit floor
+// that stretched one 512px tile across 75 world units, and on a 150-unit wall
+// across 37. Both turned the grain into a smear. Cloning lets each surface carry
+// its own repeat without disturbing the shelves and furniture, and independent U/V
+// keeps the tile square on faces that aren't (a wall is long and short, not both).
+//
+// TARGET_TILE_UNITS is the world size one tile should cover; callers derive their
+// repeats from the face's actual dimensions so everything shares a grain scale.
+const TARGET_TILE_UNITS = 5;
+
+function tiledWood(source, uRepeat, vRepeat) {
     const tex = source.clone();
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeat, repeat);
+    tex.repeat.set(uRepeat, vRepeat);
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     tex.needsUpdate = true;
     return tex;
 }
 
+// Builds a MeshStandardMaterial whose wood grain reads at a consistent physical
+// scale on a face of the given world dimensions.
+function makeWoodMaterial(widthUnits, heightUnits, extra = {}) {
+    const u = Math.max(1, Math.round(widthUnits / TARGET_TILE_UNITS));
+    const v = Math.max(1, Math.round(heightUnits / TARGET_TILE_UNITS));
+    return new THREE.MeshStandardMaterial(Object.assign({
+        map: tiledWood(woodTexture, u, v),
+        normalMap: tiledWood(woodNormalMap, u, v),
+        normalScale: WOOD_NORMAL_SCALE,
+        roughness: 0.7,
+        metalness: 0.0
+    }, extra));
+}
+
 const FLOOR_SIZE = 300;
-const FLOOR_TILE_REPEAT = 60; // ~5 world units per tile
+const FLOOR_TILE_REPEAT = FLOOR_SIZE / TARGET_TILE_UNITS;
 
 const floorGeo = new THREE.PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE);
 const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTexture(woodTexture, FLOOR_TILE_REPEAT),
-    normalMap: floorTexture(woodNormalMap, FLOOR_TILE_REPEAT),
+    map: tiledWood(woodTexture, FLOOR_TILE_REPEAT, FLOOR_TILE_REPEAT),
+    normalMap: tiledWood(woodNormalMap, FLOOR_TILE_REPEAT, FLOOR_TILE_REPEAT),
     normalScale: WOOD_NORMAL_SCALE,
     // Was 0.3/0.1, which is the response of polished plastic. Aged boards in a
     // library scatter far more than they reflect, and wood is a dielectric, so

@@ -233,7 +233,7 @@ function createBookshelf(tableData) {
     labelMesh.position.set(0, height + 0.6, 0);
     group.add(labelMesh);
 
-    const shelfLight = new THREE.PointLight(0xffaa44, 1.6 * PUNCTUAL_INTENSITY_SCALE, 14, 2);
+    const shelfLight = new THREE.PointLight(0xffaa44, legacyToCandela(1.6, 14, 2.5), 14, 2);
     shelfLight.position.set(0, height + 1.2, 1.5);
     group.add(shelfLight);
 
