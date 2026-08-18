@@ -13,6 +13,7 @@ window.addEventListener('resize', () => {
 function animate() {
     requestAnimationFrame(animate);
     const delta = clock.getDelta();
+    updateAdaptiveResolution(delta);
 
     const homeScreen = document.getElementById('home-screen');
     if (homeScreen && homeScreen.style.visibility === 'hidden') {

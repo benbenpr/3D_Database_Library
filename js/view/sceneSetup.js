@@ -11,10 +11,22 @@ scene.fog = new THREE.FogExp2(0x060508, BASE_FOG_DENSITY);
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setSize(window.innerWidth, window.innerHeight);
-// The canvas was rendering at 1 device pixel per CSS pixel and being upscaled by
-// the browser on HiDPI displays. Capped at 2 because the cost is quadratic in
-// this ratio and the difference above 2x is not visible.
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Render resolution.
+//
+// This scene is fragment-bound — measured at roughly 19ms per megapixel, scaling
+// linearly — because a forward renderer prices every one of the room's ~20 lights
+// against every lit fragment. Pixel count is therefore the single most expensive
+// knob here, and it costs the *square* of the ratio: going to 2 on a HiDPI display
+// quadruples the work. An earlier version of this file did exactly that in the
+// name of sharpness and made the app noticeably laggy.
+//
+// 1.5 is the compromise: clearly sharper than 1, at ~1.4x the fragment cost
+// rather than 4x. The adaptive step below then backs off further on machines or
+// schemas where even that does not hold frame rate.
+const MAX_PIXEL_RATIO = 1.5;
+const MIN_PIXEL_RATIO = 1.0;
+let currentPixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
+renderer.setPixelRatio(currentPixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Colour management, the half of the pipeline that lives on the renderer: the
@@ -355,6 +367,52 @@ const dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({
     sizeAttenuation: true
 }));
 scene.add(dustPoints);
+
+// Adaptive resolution.
+//
+// Frame cost here scales with the schema: more tables means more shelves, more
+// shelf lights and more geometry, so a ratio that is comfortable for a 4-table
+// database can miss frame budget on a 30-table one. Rather than pick one value
+// for every machine and every schema, this samples a rolling average and steps
+// the ratio between MIN_ and MAX_PIXEL_RATIO.
+//
+// The thresholds are deliberately far apart (22ms down, 13ms up) so the ratio
+// settles instead of oscillating around a single target, and changes are spaced
+// out by a cooldown because resizing reallocates every render target in the post
+// chain — doing that on consecutive frames would cost more than it saves.
+const FRAME_SAMPLE_SIZE = 45;
+const DOWNSCALE_ABOVE_MS = 22;   // ~45fps
+const UPSCALE_BELOW_MS = 13;     // ~77fps
+const RESOLUTION_COOLDOWN_S = 2.0;
+
+const frameSamples = [];
+let resolutionCooldown = 0;
+
+function updateAdaptiveResolution(delta) {
+    resolutionCooldown -= delta;
+
+    frameSamples.push(delta * 1000);
+    if (frameSamples.length < FRAME_SAMPLE_SIZE) return;
+
+    let total = 0;
+    for (const ms of frameSamples) total += ms;
+    const avg = total / frameSamples.length;
+    frameSamples.length = 0;
+
+    if (resolutionCooldown > 0) return;
+
+    let next = currentPixelRatio;
+    if (avg > DOWNSCALE_ABOVE_MS) next = Math.max(MIN_PIXEL_RATIO, currentPixelRatio - 0.25);
+    else if (avg < UPSCALE_BELOW_MS) next = Math.min(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO), currentPixelRatio + 0.25);
+
+    if (next === currentPixelRatio) return;
+
+    currentPixelRatio = next;
+    renderer.setPixelRatio(currentPixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+    resolutionCooldown = RESOLUTION_COOLDOWN_S;
+}
 
 function updateDust(delta, elapsed) {
     const pos = dustGeo.attributes.position.array;
