@@ -169,6 +169,172 @@ function createWoodTexture() {
     return { map: texture, normalMap };
 }
 
+// Plaster, for the walls and vault.
+//
+// Everything in this room used to be the same wood texture — walls, vault,
+// columns, floor and furniture alike — which is most of why the hall read as the
+// inside of a barrel rather than as architecture. Real reading rooms get their
+// character from the contrast between a pale, matte, light-bouncing shell and
+// dark timber furniture inside it, so this is deliberately close to white: under
+// the scene's warm candlelight it resolves to cream, and it gives the sconce
+// pools something to actually show up against.
+function createPlasterTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#d6cbb4';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Broad tonal drift only — deliberately almost invisible per-blotch.
+    //
+    // The first version of this used large, high-contrast blotches, which looked
+    // fine as a flat swatch and terrible on a wall: any feature strong enough to
+    // notice is also strong enough to be recognised when the texture repeats, so
+    // the whole surface resolved into an obvious grid of identical stains. Broad
+    // variation has to stay below the threshold where the eye can match one tile
+    // against another. The detail budget goes into fine tooth instead, which is
+    // too small to register as a repeating shape.
+    for (let i = 0; i < 40; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 90 + Math.random() * 150;
+        const blotch = ctx.createRadialGradient(x, y, 0, x, y, r);
+        blotch.addColorStop(0, Math.random() > 0.5
+            ? 'rgba(226, 214, 190, 0.06)'
+            : 'rgba(186, 174, 152, 0.055)');
+        blotch.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = blotch;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+
+    // Fine tooth: the trowel texture that actually catches the light. This is what
+    // makes plaster read as plaster, and at this grain size it cannot tile visibly.
+    for (let i = 0; i < 42000; i++) {
+        ctx.fillStyle = Math.random() > 0.5
+            ? 'rgba(255, 252, 244, 0.055)'
+            : 'rgba(122, 110, 92, 0.05)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1, 1);
+    }
+
+    // A sparse scatter of very faint pinholes, the small air pockets a floated
+    // lime finish leaves behind. No cracks: at wall scale they read as dirt.
+    for (let i = 0; i < 260; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 0.6 + Math.random() * 1.5;
+        ctx.fillStyle = 'rgba(140, 128, 108, 0.16)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    const map = colorCanvasTexture(canvas);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    // Low strength to match: a strong normal map would reintroduce as shading
+    // exactly the large-scale pattern the colour map just stopped showing.
+    const normalMap = canvasToNormalMap(canvas, 0.7, { wrap: true });
+    normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+    return { map, normalMap };
+}
+
+// Cut stone, for the columns and window surrounds — the structural elements read
+// as masonry holding the room up, rather than as more furniture.
+function createStoneTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#8d8578';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Coursed blocks, offset row to row so the joints don't line up into a grid.
+    const rows = 8;
+    const rowH = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (512 / 8);
+        for (let c = -1; c < 5; c++) {
+            const x = c * (512 / 4) + offset;
+            const y = r * rowH;
+            const shade = 118 + Math.random() * 34;
+            ctx.fillStyle = `rgb(${shade}, ${shade - 6}, ${shade - 18})`;
+            ctx.fillRect(x + 1.5, y + 1.5, 512 / 4 - 3, rowH - 3);
+
+            // Weathering pooled toward the bottom of each block.
+            const wear = ctx.createLinearGradient(0, y, 0, y + rowH);
+            wear.addColorStop(0, 'rgba(0,0,0,0)');
+            wear.addColorStop(1, 'rgba(40, 34, 26, 0.22)');
+            ctx.fillStyle = wear;
+            ctx.fillRect(x + 1.5, y + 1.5, 512 / 4 - 3, rowH - 3);
+        }
+    }
+
+    for (let i = 0; i < 12000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.055)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5);
+    }
+
+    const map = colorCanvasTexture(canvas);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const normalMap = canvasToNormalMap(canvas, 2.4, { wrap: true });
+    normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+    return { map, normalMap };
+}
+
+// Board flooring. The old floor shared the furniture's wood texture, which is a
+// featureless grain smear with no direction to it — so the floor read as a brown
+// void. Real boards give the eye a direction and a repeating seam to judge
+// distance and scale against, which matters more for grounding a first-person
+// camera than the colour does.
+function createPlankFloorTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    const PLANKS = 6;
+    const plankH = 512 / PLANKS;
+
+    for (let i = 0; i < PLANKS; i++) {
+        const y = i * plankH;
+        const base = 58 + Math.random() * 26;
+        ctx.fillStyle = `rgb(${base}, ${base * 0.62}, ${base * 0.38})`;
+        ctx.fillRect(0, y, 512, plankH);
+
+        // Grain, running along the board.
+        for (let g = 0; g < 90; g++) {
+            const gy = y + Math.random() * plankH;
+            ctx.strokeStyle = `rgba(${base * 0.55}, ${base * 0.34}, ${base * 0.2}, ${0.10 + Math.random() * 0.22})`;
+            ctx.lineWidth = 0.5 + Math.random() * 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            for (let x = 0; x <= 512; x += 64) {
+                ctx.lineTo(x, gy + (Math.random() - 0.5) * 2.2);
+            }
+            ctx.stroke();
+        }
+
+        // Butt joint somewhere along the board, staggered per row.
+        const joint = Math.random() * 512;
+        ctx.fillStyle = 'rgba(18, 11, 6, 0.55)';
+        ctx.fillRect(joint, y, 2, plankH);
+
+        // Bevelled edges: a dark seam with a lighter lip above it reads as a gap.
+        ctx.fillStyle = 'rgba(14, 8, 4, 0.75)';
+        ctx.fillRect(0, y + plankH - 2.5, 512, 2.5);
+        ctx.fillStyle = 'rgba(255, 224, 180, 0.05)';
+        ctx.fillRect(0, y, 512, 1.5);
+    }
+
+    const map = colorCanvasTexture(canvas);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const normalMap = canvasToNormalMap(canvas, 2.0, { wrap: true });
+    normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+    return { map, normalMap };
+}
+
 function createBookCoverTexture(baseHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -248,6 +414,49 @@ function createBookSpineTexture(baseHex) {
     return { map, normalMap };
 }
 
+// Shared cover/spine artwork, pooled by colour.
+//
+// Every book used to get its own pair of freshly drawn canvases plus two normal
+// maps derived from them, and canvasToNormalMap has to read the pixels back —
+// which is the expensive part. At roughly 55ms per book that is what dominated
+// build3DLibrary: an 8-table schema with 80 columns spent over four seconds
+// drawing artwork, and held 160 unique textures for it.
+//
+// jitterColor gives each book a slightly different shade, so nothing was ever
+// reused. Quantising that shade into buckets keeps the variety — books still
+// differ visibly along a shelf — while capping how many distinct pieces of
+// artwork can ever exist. With four base colours and the current jitter range
+// this settles at a few dozen buckets no matter how large the schema is.
+const bookSurfaceCache = new Map();
+
+// Rounds a colour to a bucket in HSL, which clusters far more sensibly than RGB
+// does: hue is what the eye sorts books by along a shelf, so it keeps the most
+// steps, while saturation and lightness are coarse.
+function bookColorBucket(hex) {
+    const c = new THREE.Color(hex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl);
+    const h = Math.round(hsl.h * 24) / 24;
+    const s = Math.round(hsl.s * 3) / 3;
+    const l = Math.round(hsl.l * 4) / 4;
+    const bucket = new THREE.Color();
+    bucket.setHSL(h, s, l);
+    return '#' + bucket.getHexString();
+}
+
+function getBookSurface(baseHex) {
+    const key = bookColorBucket(baseHex);
+    let entry = bookSurfaceCache.get(key);
+    if (!entry) {
+        entry = {
+            cover: createBookCoverTexture(key),
+            spine: createBookSpineTexture(key)
+        };
+        bookSurfaceCache.set(key, entry);
+    }
+    return entry;
+}
+
 function createBookPagesTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
@@ -313,6 +522,9 @@ function createDustTexture() {
 }
 
 const { map: woodTexture, normalMap: woodNormalMap } = createWoodTexture();
+const { map: plasterTexture, normalMap: plasterNormalMap } = createPlasterTexture();
+const { map: stoneTexture, normalMap: stoneNormalMap } = createStoneTexture();
+const { map: plankTexture, normalMap: plankNormalMap } = createPlankFloorTexture();
 const WOOD_NORMAL_SCALE = new THREE.Vector2(0.65, 0.65);
 const skyTexture = createSkyTexture();
 const pagesTexture = createBookPagesTexture();

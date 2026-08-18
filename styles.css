@@ -48,164 +48,301 @@ body {
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.55) 100%);
 }
 
-/* --- HOME SCREEN --- */
+/* --- HOME SCREEN: reader's card -----------------------------------------
+   Built as a physical library membership card: cream stock, a photo of the
+   avatar you actually play as, a ruled details block, and a signature strip.
+   Replaces the original landing-page treatment (cyan-to-blue gradient buttons,
+   blurred glass card, three-up icon feature grid, pulsing green CTA) — house
+   styles that belong to dashboards, and which were fighting the candlelit
+   reading room they open onto. Georgia throughout: it is already the face used
+   on the book pages inside the 3D scene.
+   ------------------------------------------------------------------------ */
+
+/* The universal selector at the top of this file sets font-family on every
+   element directly, which beats inheritance — so setting Georgia on #home-screen
+   alone would never reach its children. Hence the descendant selector; the
+   monospace runs are restored below it at higher specificity. */
+#home-screen,
+#home-screen * {
+    font-family: Georgia, 'Times New Roman', serif;
+}
+
+#home-screen .mono {
+    font-family: 'Courier New', Courier, monospace;
+    letter-spacing: 0.02em;
+}
+
 #home-screen {
     position: absolute;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: linear-gradient(rgba(10, 8, 12, 0.65), rgba(10, 8, 12, 0.85)),
+    /* Sepia wash over the backdrop so it reads as lamplight, not a stock photo */
+    background: linear-gradient(rgba(22, 14, 8, 0.84), rgba(10, 6, 4, 0.95)),
                 url('/objects/backgrounds/bg.jpg') no-repeat center center/cover;
     display: flex;
-    flex-direction: column;
-    justify-content: space-evenly; /* Even spacing across full height */
+    justify-content: center;
     align-items: center;
-    padding: 20px 20px; /* Reduced vertical padding to allow flex spacing to work */
+    padding: 24px;
     z-index: 100;
     transition: opacity 0.8s ease, visibility 0.8s;
 }
 
-.home-header {
-    margin-bottom: 0;
-}
-
-.home-header h1 {
-    font-size: 2.2rem; /* Slightly smaller title to save vertical space */
-    letter-spacing: 2px;
-    color: #00d2ff;
-    text-transform: uppercase;
-    text-shadow: 0 0 15px rgba(0, 210, 255, 0.5);
-}
-
-.home-main {
-    text-align: center;
-    background: rgba(18, 14, 24, 0.8);
-    padding: 28px 40px; /* Reduced vertical padding from 40px to 28px */
-    border-radius: 16px;
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(212, 175, 55, 0.3);
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
-    max-width: 650px;
+.card {
+    position: relative;
     width: 100%;
+    max-width: 560px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding: 26px 30px 20px;
+    color: #2e2418;
+    /* Aged card stock: flat cream with two faint blooms, no gradient sheen */
+    background:
+        radial-gradient(ellipse at 20% 14%, rgba(216, 194, 154, 0.40), transparent 62%),
+        radial-gradient(ellipse at 84% 88%, rgba(198, 172, 128, 0.34), transparent 64%),
+        #ece0c6;
+    border: 1px solid #6b5836;
+    border-radius: 5px;
+    box-shadow:
+        0 0 0 1px #ece0c6,
+        0 0 0 3px #8a7038,
+        0 22px 60px rgba(0, 0, 0, 0.72);
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #6b5836;
+}
+
+.card-issuer {
+    font-size: 1.15rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: #241a10;
+}
+
+.card-kind {
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #7d6642;
+    white-space: nowrap;
+}
+
+.card-body {
+    display: flex;
+    gap: 22px;
+    padding: 20px 0 16px;
+}
+
+/* --- Photo ------------------------------------------------------------- */
+.card-photo {
+    position: relative;
+    flex: 0 0 104px;
+    text-align: center;
+}
+
+.card-photo .photo-placeholder,
+.card-photo #member-photo {
+    display: block;
+    width: 104px;
+    height: 128px;
+    border: 1px solid #6b5836;
+    background: linear-gradient(#c3b596, #a8977a);
+    object-fit: cover;
+}
+
+/* Placeholder silhouette, visible until the GLB has loaded and rendered. */
+.card-photo .photo-placeholder::after {
+    content: '';
+    display: block;
+    width: 46px;
+    height: 46px;
+    margin: 30px auto 0;
+    border-radius: 50% 50% 44% 44%;
+    background: rgba(46, 36, 24, 0.30);
+    box-shadow: 0 34px 0 -6px rgba(46, 36, 24, 0.30);
+}
+
+.card-photo #member-photo {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    /* Slight sepia wash so the render reads as a printed photo rather than a
+       crisp game screenshot pasted onto paper. */
+    filter: sepia(0.35) saturate(0.85) contrast(1.04);
+}
+
+.card-photo #member-photo.is-loaded {
+    opacity: 1;
+}
+
+.photo-caption {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.6rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8a7038;
+}
+
+/* --- Details ----------------------------------------------------------- */
+.card-details {
+    flex: 1 1 auto;
+    margin: 0;
+    align-self: center;
+}
+
+.detail {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(107, 88, 54, 0.22);
+}
+
+.detail:last-child {
+    border-bottom: none;
+}
+
+.detail dt {
+    flex: 0 0 84px;
+    font-size: 0.6rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8a7038;
+}
+
+.detail dd {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #2e2418;
+}
+
+/* The one field that should look filled in by hand, as on a real card. */
+.detail-name {
+    font-size: 1.18rem;
+    font-style: italic;
+    color: #3f2d18;
+}
+
+.card-motto {
+    text-align: center;
+    font-size: 0.78rem;
+    font-style: italic;
+    color: #6b5836;
+    padding: 12px 0;
+    border-top: 1px solid rgba(107, 88, 54, 0.3);
+    border-bottom: 1px solid rgba(107, 88, 54, 0.3);
+}
+
+/* --- Actions ----------------------------------------------------------- */
+.card-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 0 14px;
+}
+
+.action-row {
     display: flex;
     flex-direction: column;
     align-items: center;
 }
 
-.home-main h2 {
-    font-size: 1.8rem;
-    margin-bottom: 8px;
-    color: #fff;
-}
-
-.home-main p {
-    color: #ccc;
-    font-size: 0.95rem;
-    margin-bottom: 18px; /* Compacted text spacing */
-    line-height: 1.4;
-}
-
-/* --- COMPACT FEATURE CARDS --- */
-.features-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin: 10px 0 20px 0;
-    width: 100%;
-}
-
-.feature-card {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(212, 175, 55, 0.2);
-    border-radius: 10px;
-    padding: 12px 8px; /* Slightly tighter internal padding */
-    text-align: center;
-    transition: transform 0.2s;
-}
-
-.feature-icon {
-    font-size: 1.5rem;
-    display: block;
-    margin-bottom: 6px;
-}
-
-.feature-card h3 {
-    font-size: 0.9rem;
-    color: #00d2ff;
-    margin-bottom: 4px;
-}
-
-.feature-card p {
-    font-size: 0.75rem;
-    color: #aaa;
-    margin-bottom: 0;
-    line-height: 1.3;
-}
-
-.home-footer {
-    font-size: 0.85rem;
-    color: #888;
-    text-align: center;
-    line-height: 1.4;
-}
+/* Solid ink, one brass hairline. No gradient and no glow anywhere. */
 .upload-btn {
-    background: linear-gradient(135deg, #00d2ff, #0072ff);
-    color: white;
-    padding: 14px 28px;
-    font-size: 1.1rem;
-    font-weight: bold;
-    border-radius: 8px;
+    background: #2e2418;
+    color: #f0e6cf;
+    font-size: 0.88rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 12px 28px;
+    border: 1px solid #8a7038;
+    border-radius: 2px;
     cursor: pointer;
     display: inline-block;
-    transition: transform 0.2s, box-shadow 0.2s;
-    box-shadow: 0 4px 15px rgba(0, 210, 255, 0.4);
+    transition: background 0.18s ease, color 0.18s ease;
 }
 
 .upload-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 210, 255, 0.6);
+    background: #45351f;
+    color: #fff6e2;
+}
+
+.upload-btn .mono {
+    text-transform: none;
 }
 
 #sql-file {
     display: none;
 }
 
-/* --- ENTER LIBRARY BUTTON --- */
+/* Reveals with a settle rather than a loop — a repeating scale animation reads
+   as an advertisement, and this is a door. */
 .enter-btn {
-    background: linear-gradient(135deg, #2ecc71, #27ae60);
-    color: white;
-    padding: 14px 32px;
-    font-size: 1.1rem;
-    font-weight: bold;
-    border: none;
-    border-radius: 8px;
+    background: #5c2318;
+    color: #f4e9d2;
+    font-size: 0.95rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 13px 32px;
+    border: 1px solid #a58b52;
+    border-radius: 2px;
     cursor: pointer;
-    display: none;
-    margin-top: 15px;
-    box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
-    animation: pulse 1.5s infinite;
+    display: none;          /* uploadController flips this to inline-block */
+    margin-top: 14px;
+    box-shadow: inset 0 0 0 1px rgba(244, 233, 210, 0.14);
+    animation: card-settle 0.5s ease-out;
+    transition: background 0.18s ease;
 }
 
-@keyframes pulse {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.03); }
-    100% { transform: scale(1); }
+.enter-btn:hover {
+    background: #74301f;
 }
 
-/* --- ANIMATED SPINNER --- */
+@keyframes card-settle {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* Set as a footnote, not a second button competing with the primary action. */
+.secondary-btn {
+    background: none;
+    border: none;
+    font-size: 0.8rem;
+    font-style: italic;
+    color: #7d6642;
+    cursor: pointer;
+    margin-top: 14px;
+    padding: 4px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.secondary-btn:hover {
+    color: #2e2418;
+}
+
 #loading-container {
-    display: none;
+    display: none;          /* uploadController flips this to flex */
     flex-direction: column;
     align-items: center;
-    margin-top: 15px;
+    margin-top: 14px;
 }
 
 .spinner {
-    width: 40px;
-    height: 40px;
-    border: 4px solid rgba(0, 210, 255, 0.1);
-    border-left-color: #00d2ff;
+    width: 24px;
+    height: 24px;
+    border: 2px solid rgba(46, 36, 24, 0.18);
+    border-left-color: #6b5836;
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
@@ -215,21 +352,55 @@ body {
 }
 
 #loading-text {
-    margin-top: 10px;
-    font-size: 0.95rem;
-    color: #00d2ff;
-    font-weight: 500;
-    letter-spacing: 1px;
+    margin-top: 9px;
+    font-size: 0.8rem;
+    font-style: italic;
+    color: #6b5836;
 }
 
-.home-footer {
-    font-size: 0.9rem;
-    color: #888;
-    text-align: center;
+/* --- Signature strip --------------------------------------------------- */
+.card-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(107, 88, 54, 0.35);
 }
 
-.home-footer span {
-    color: #d4af37;
+/* Barcode drawn as repeating gradients — irregular bar widths come from
+   layering three repeats at coprime intervals. */
+.card-barcode {
+    flex: 1 1 auto;
+    height: 26px;
+    opacity: 0.75;
+    background-image:
+        repeating-linear-gradient(to right, #2e2418 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(to right, #2e2418 0 2px, transparent 2px 7px),
+        repeating-linear-gradient(to right, #2e2418 0 1px, transparent 1px 11px);
+}
+
+.card-sig {
+    font-style: italic;
+    font-size: 0.82rem;
+    color: #4a3b26;
+    border-bottom: 1px solid rgba(107, 88, 54, 0.5);
+    padding: 0 6px 2px;
+    white-space: nowrap;
+}
+
+@media (max-height: 760px) {
+    .card { padding: 18px 22px 14px; }
+    .card-body { padding: 14px 0 12px; gap: 16px; }
+    .card-photo { flex-basis: 88px; }
+    .card-photo .photo-placeholder,
+    .card-photo #member-photo { width: 88px; height: 108px; }
+    .card-actions { padding: 12px 0 10px; }
+    .card-issuer { font-size: 1rem; }
+}
+
+@media (max-width: 520px) {
+    .card-body { flex-direction: column; align-items: center; }
+    .card-details { width: 100%; }
 }
 
 /* --- Small pill buttons, used inside the computer GUI tabs --- */
@@ -340,6 +511,27 @@ body {
 .panel-tab-btn.active {
     color: #d4af37;
     border-bottom-color: #d4af37;
+}
+
+/* Relation count on the tab button. Now that relations sit behind a tab there is
+   otherwise no way to tell, without opening it, whether the table has any. */
+.tab-count {
+    display: inline-block;
+    min-width: 17px;
+    margin-left: 5px;
+    padding: 1px 4px;
+    border-radius: 9px;
+    background: rgba(212, 175, 55, 0.18);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    color: #d4af37;
+    font-size: 0.68rem;
+    line-height: 1.3;
+    text-align: center;
+    vertical-align: 1px;
+}
+
+.tab-count:empty {
+    display: none;
 }
 
 .panel-tab-content {

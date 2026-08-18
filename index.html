@@ -9,60 +9,67 @@
 <body>
     <!-- HOME SCREEN -->
     <div id="home-screen">
-        <div class="home-header">
-            <h1>SQL 3D Library</h1>
-        </div>
-
-        <div class="home-main">
-            <h2>Welcome to DB Library</h2>
-            <p>Transform your SQL database schema into an interactive, room-scale 3D library.</p>
-
-            <!-- FEATURE HIGHLIGHTS GRID -->
-            <div class="features-grid">
-                <div class="feature-card">
-                    <span class="feature-icon"><img class="svg-icon-lg" src="/objects/icons_svg/books-svgrepo-com.svg" alt=""></span>
-                    <h3>3D Bookshelves</h3>
-                    <p>Tables become bookshelves and columns are individual books mapped by data types.</p>
-                </div>
-                <div class="feature-card">
-                    <span class="feature-icon"><img class="svg-icon-lg" src="/objects/icons_svg/flash-on-svgrepo-com.svg" alt=""></span>
-                    <h3>Relation Highlights</h3>
-                    <p>Click a foreign key in a table's info panel to make the shelf it connects to glow.</p>
-                </div>
-                <div class="feature-card">
-                    <span class="feature-icon"><img class="svg-icon-lg" src="/objects/icons_svg/phonegap-bot-svgrepo-com.svg" alt=""></span>
-                    <h3>AI Explanations</h3>
-                    <p>Click any table to get instant schema insights powered locally by Ollama.</p>
-                </div>
+        <!-- A library membership card. Every id below is load-bearing
+             (uploadController, hudController, inputController); the markup around
+             them is not. #member-photo is filled in by renderAvatarPortrait() in
+             characters.js once the player's GLB loads — until then the placeholder
+             silhouette underneath shows through. -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-issuer">The Schema Library</span>
+                <span class="card-kind">Reader&rsquo;s Card</span>
             </div>
 
-            <!-- ACTION BUTTONS -->
-            <div class="action-row">
-                <label for="sql-file" class="upload-btn" id="upload-label">
-                    Choose SQL File
-                </label>
-                <input type="file" id="sql-file" accept=".sql">
+            <div class="card-body">
+                <div class="card-photo">
+                    <div class="photo-placeholder" aria-hidden="true"></div>
+                    <img id="member-photo" alt="Reader portrait">
+                    <span class="photo-caption">Bearer</span>
+                </div>
 
-                <button id="help-btn" class="secondary-btn">
-                    ❓ How it Works / FAQ
-                </button>
+                <dl class="card-details">
+                    <div class="detail">
+                        <dt>Name</dt>
+                        <dd class="detail-name">SQL Enthusiast</dd>
+                    </div>
+                    <div class="detail">
+                        <dt>Member No.</dt>
+                        <dd class="mono">000&ndash;0001</dd>
+                    </div>
+                    <div class="detail">
+                        <dt>Privileges</dt>
+                        <dd>Full stack access</dd>
+                    </div>
+                    <div class="detail">
+                        <dt>Expires</dt>
+                        <dd>Never</dd>
+                    </div>
+                </dl>
             </div>
 
-            <!-- LOADING SPINNER -->
-            <div id="loading-container">
-                <div class="spinner"></div>
-                <div id="loading-text">Creating library...</div>
+            <p class="card-motto">Every table a shelf &middot; every column a book</p>
+
+            <div class="card-actions">
+                <div class="action-row">
+                    <label for="sql-file" class="upload-btn" id="upload-label">
+                        Deposit a <span class="mono">.sql</span> file
+                    </label>
+                    <input type="file" id="sql-file" accept=".sql">
+                </div>
+
+                <div id="loading-container">
+                    <div class="spinner"></div>
+                    <div id="loading-text">Creating library...</div>
+                </div>
+
+                <button id="enter-btn" class="enter-btn">Enter the Reading Room</button>
+                <button id="help-btn" class="secondary-btn">Reader&rsquo;s guide &amp; questions</button>
             </div>
 
-            <!-- ENTER BUTTON -->
-            <button id="enter-btn" class="enter-btn">
-                Enter Library
-            </button>
-        </div>
-
-        <div class="home-footer">
-            <p>Powered by <span>Three.js</span> Supported by <span>Ollama AI</span></p>
-            <p style="margin-top: 4px;">Created by <span>Benjamim José Barbosa</span></p>
+            <div class="card-strip" aria-hidden="true">
+                <span class="card-barcode"></span>
+                <span class="card-sig">Benjamim Jos&eacute; Barbosa</span>
+            </div>
         </div>
     </div>
 
@@ -282,7 +289,7 @@
                                 <h5>Exploring the library</h5>
                                 <ul>
                                     <li>Each bookshelf is a table; each book is a column. Click a shelf to see its details, click a book to read that column's page.</li>
-                                    <li>A table's info panel has an <strong>Overview</strong> tab (columns, relations, indexes, triggers) and a <strong>Data</strong> tab (row count and the actual data).</li>
+                                    <li>A table's info panel has an <strong>Overview</strong> tab (columns, indexes, triggers), a <strong>Relations</strong> tab (foreign keys in and out, each with a Highlight button), and a <strong>Data</strong> tab (row count and the actual data).</li>
                                     <li>Click the <strong>Highlight</strong> button next to a relation to make the shelf it refers to glow. Tables with no foreign keys say so.</li>
                                     <li>Ask the panel's chat box anything about the table, or hit "Quiz Me" for questions about it specifically.</li>
                                 </ul>
@@ -379,12 +386,14 @@ COMMIT;</pre>
 
             <div class="panel-tabs">
                 <button type="button" class="panel-tab-btn active" data-panel-tab="overview">Overview</button>
+                <button type="button" class="panel-tab-btn" data-panel-tab="relations">
+                    Relations<span class="tab-count" id="relations-count"></span>
+                </button>
                 <button type="button" class="panel-tab-btn" data-panel-tab="data">Data</button>
             </div>
 
             <div class="panel-tab-content active" id="panel-tab-overview">
                 <ul id="panel-columns"></ul>
-                <div id="panel-relations"></div>
                 <div id="panel-indexes"></div>
                 <div id="panel-triggers"></div>
                 <div id="ai-chat-section">
@@ -398,6 +407,10 @@ COMMIT;</pre>
                         <button type="submit" id="ai-chat-send"><img src="/objects/kenney_ui-pack/PNG/Grey/Default/arrow_basic_e.png" alt=""></button>
                     </form>
                 </div>
+            </div>
+
+            <div class="panel-tab-content" id="panel-tab-relations">
+                <div id="panel-relations"></div>
             </div>
 
             <div class="panel-tab-content" id="panel-tab-data">

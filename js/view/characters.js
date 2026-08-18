@@ -51,10 +51,100 @@ function cloneCharacterModel(template, scale = CHARACTER_MODEL_SCALE) {
     return clone;
 }
 
+// Renders the player's character to a PNG data URL, framed head-and-shoulders,
+// for use as the photo on the library card intro screen. Doing it as a real
+// render rather than shipping a drawn portrait means the card shows the avatar
+// you actually walk around as — and it stays correct if PLAYER_MODEL_URL changes.
+//
+// This borrows the main renderer but never touches the main scene: it builds a
+// throwaway scene and camera, draws into an offscreen target, and restores the
+// render target afterwards. Called once, at model load.
+function renderAvatarPortrait(template, width = 320, height = 400) {
+    const portraitScene = new THREE.Scene();
+
+    const figure = template.clone(true);
+    portraitScene.add(figure);
+
+    // Frame the top of the model: head plus a little shoulder, the way an ID
+    // photo crops. Measured rather than hardcoded so it survives a model swap.
+    const box = new THREE.Box3().setFromObject(figure);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    // Framing swept by measuring subject coverage and edge margins across
+    // candidate crops: this one leaves ~15% headroom above the head with the
+    // shoulders filling the width and the chest cropped, which is how an ID
+    // photo sits. Tighter than this and the head touches the top edge.
+    const headY = box.max.y - size.y * 0.18;
+    const frameHeight = size.y * 0.52;
+
+    const camera = new THREE.OrthographicCamera(
+        -frameHeight * (width / height) / 2, frameHeight * (width / height) / 2,
+        frameHeight / 2, -frameHeight / 2,
+        0.01, 100
+    );
+    // Slightly off-axis, so it reads as a photograph rather than an elevation.
+    camera.position.set(center.x + size.y * 0.16, headY, center.z + size.y * 1.2);
+    camera.lookAt(center.x, headY, center.z);
+
+    // Simple, warm studio lighting. Directional and ambient intensities are not
+    // affected by physicallyCorrectLights, so these need no candela conversion.
+    const key = new THREE.DirectionalLight(0xfff2dd, 2.2);
+    key.position.set(1.2, 1.6, 2.0);
+    portraitScene.add(key);
+    const fill = new THREE.DirectionalLight(0x9fb0cc, 0.8);
+    fill.position.set(-1.5, 0.4, 1.0);
+    portraitScene.add(fill);
+    portraitScene.add(new THREE.AmbientLight(0xffffff, 0.55));
+
+    const target = new THREE.WebGLRenderTarget(width, height, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat
+    });
+
+    const previousTarget = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(portraitScene, camera);
+
+    const pixels = new Uint8Array(width * height * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+    renderer.setRenderTarget(previousTarget);
+    target.dispose();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(width, height);
+    // WebGL reads bottom-up; canvas ImageData is top-down.
+    for (let y = 0; y < height; y++) {
+        const src = (height - 1 - y) * width * 4;
+        const dst = y * width * 4;
+        image.data.set(pixels.subarray(src, src + width * 4), dst);
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/png');
+}
+
 const PLAYER_MODEL_URL = encodeURI('/objects/kenney_blocky-characters_20/Models/GLB format/character-k.glb');
 loadCharacterModel(PLAYER_MODEL_URL, (template) => {
     avatarFallbackMesh.visible = false;
     avatarMesh.add(cloneCharacterModel(template));
+
+    // Fill in the library card's photo. The card renders immediately with a
+    // placeholder, so a slow or failed model load just leaves that in place.
+    const photo = document.getElementById('member-photo');
+    if (!photo) return;
+    try {
+        photo.src = renderAvatarPortrait(template);
+        photo.classList.add('is-loaded');
+    } catch (err) {
+        console.warn('Could not render the avatar portrait for the library card:', err);
+    }
 });
 
 const LIBRARIAN_MODEL_URL = encodeURI('/objects/kenney_blocky-characters_20/Models/GLB format/character-i.glb');

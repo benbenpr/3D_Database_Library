@@ -58,7 +58,14 @@ applyMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
 // lights start to run hot. This is the knob to reach for to taste — unlike the
 // old blanket multiplier it cannot reintroduce the close-range blowouts, because
 // each light keeps its own working-distance conversion.
-const ROOM_BRIGHTNESS = 5.0;
+//
+// Dropped from 5.0 to 0.75 across two passes as the walls went from dark wood
+// to plaster, and then as that plaster was reworked lighter and less mottled. Pale surfaces bounce
+// far more of the same light back at the camera than the old dark wood did — the
+// unchanged rig measured more than twice as bright afterwards — so the trim has
+// to come down to hold the mood. This is a real coupling worth remembering: any
+// change to the room's albedo needs a matching change here.
+const ROOM_BRIGHTNESS = 0.75;
 
 // Converts one of the scene's old pre-physical intensities into candela.
 //
@@ -268,20 +275,20 @@ function applyTimeOfDay(daytime) {
         skylightMoon.color.setHex(0xcfe0ff);
         skylightMoon.intensity = 1.15;
         ambientLight.color.setHex(0xbfd0e8);
-        ambientLight.intensity = 0.16;
+        ambientLight.intensity = 0.05;
         hemiLight.color.setHex(0x9fb8d4);
         hemiLight.groundColor.setHex(0x3a2c1c);
-        hemiLight.intensity = 0.38;
+        hemiLight.intensity = 0.11;
         scene.background.setHex(0x121a24);
         scene.fog.color.setHex(0x121a24);
     } else {
         skylightMoon.color.setHex(0x7a6a55);
         skylightMoon.intensity = 0.35;
         ambientLight.color.setHex(0xffcfa0);
-        ambientLight.intensity = 0.22;
+        ambientLight.intensity = 0.07;
         hemiLight.color.setHex(0x8a6a4a);
         hemiLight.groundColor.setHex(0x2a1c10);
-        hemiLight.intensity = 0.34;
+        hemiLight.intensity = 0.10;
         scene.background.setHex(0x060508);
         scene.fog.color.setHex(0x060508);
     }
@@ -295,11 +302,9 @@ function applyTimeOfDay(daytime) {
 // its own repeat without disturbing the shelves and furniture, and independent U/V
 // keeps the tile square on faces that aren't (a wall is long and short, not both).
 //
-// TARGET_TILE_UNITS is the world size one tile should cover; callers derive their
-// repeats from the face's actual dimensions so everything shares a grain scale.
-const TARGET_TILE_UNITS = 5;
+// Per-surface tile sizes live in the SURFACES table below.
 
-function tiledWood(source, uRepeat, vRepeat) {
+function tiledTexture(source, uRepeat, vRepeat) {
     const tex = source.clone();
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -309,34 +314,50 @@ function tiledWood(source, uRepeat, vRepeat) {
     return tex;
 }
 
-// Builds a MeshStandardMaterial whose wood grain reads at a consistent physical
-// scale on a face of the given world dimensions.
-function makeWoodMaterial(widthUnits, heightUnits, extra = {}) {
-    const u = Math.max(1, Math.round(widthUnits / TARGET_TILE_UNITS));
-    const v = Math.max(1, Math.round(heightUnits / TARGET_TILE_UNITS));
+// The room's surface materials. Keeping them in one table is the point: the hall
+// used to apply a single wood texture to walls, vault, columns, floor and
+// furniture alike, and the resulting sameness — every surface the same tone, the
+// same roughness, the same grain — did more damage to the sense of a real room
+// than any lighting problem did. A library reads as architecture because a pale
+// matte shell contrasts with dark timber inside it.
+//
+// tileUnits is the world size one texture tile should span, per surface type:
+// plaster is broad and featureless so it can stretch, boards need to stay at
+// plausible plank width, masonry courses want to read at roughly block size.
+const SURFACES = {
+    plaster: { map: () => plasterTexture, normalMap: () => plasterNormalMap,
+               tileUnits: 9, roughness: 0.95, metalness: 0.0, normalScale: 0.25 },
+    stone:   { map: () => stoneTexture,   normalMap: () => stoneNormalMap,
+               tileUnits: 4, roughness: 0.88, metalness: 0.0, normalScale: 0.8 },
+    planks:  { map: () => plankTexture,   normalMap: () => plankNormalMap,
+               tileUnits: 3, roughness: 0.62, metalness: 0.0, normalScale: 0.7 },
+    wood:    { map: () => woodTexture,    normalMap: () => woodNormalMap,
+               tileUnits: 5, roughness: 0.70, metalness: 0.0, normalScale: 0.65 }
+};
+
+// Builds a material whose texture reads at a consistent physical scale across a
+// face of the given world dimensions, regardless of that face's UV layout.
+function makeSurfaceMaterial(kind, widthUnits, heightUnits, extra = {}) {
+    const surface = SURFACES[kind];
+    const u = Math.max(1, Math.round(widthUnits / surface.tileUnits));
+    const v = Math.max(1, Math.round(heightUnits / surface.tileUnits));
+    const n = surface.normalScale;
     return new THREE.MeshStandardMaterial(Object.assign({
-        map: tiledWood(woodTexture, u, v),
-        normalMap: tiledWood(woodNormalMap, u, v),
-        normalScale: WOOD_NORMAL_SCALE,
-        roughness: 0.7,
-        metalness: 0.0
+        map: tiledTexture(surface.map(), u, v),
+        normalMap: tiledTexture(surface.normalMap(), u, v),
+        normalScale: new THREE.Vector2(n, n),
+        roughness: surface.roughness,
+        metalness: surface.metalness
     }, extra));
 }
 
 const FLOOR_SIZE = 300;
-const FLOOR_TILE_REPEAT = FLOOR_SIZE / TARGET_TILE_UNITS;
 
+// Board flooring rather than the furniture's grain smear. Roughness was 0.3 with
+// metalness 0.1 — the response of polished plastic; aged boards scatter far more
+// than they reflect, and wood is a dielectric, so metalness belongs at zero.
 const floorGeo = new THREE.PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE);
-const floorMat = new THREE.MeshStandardMaterial({
-    map: tiledWood(woodTexture, FLOOR_TILE_REPEAT, FLOOR_TILE_REPEAT),
-    normalMap: tiledWood(woodNormalMap, FLOOR_TILE_REPEAT, FLOOR_TILE_REPEAT),
-    normalScale: WOOD_NORMAL_SCALE,
-    // Was 0.3/0.1, which is the response of polished plastic. Aged boards in a
-    // library scatter far more than they reflect, and wood is a dielectric, so
-    // metalness belongs at zero.
-    roughness: 0.68,
-    metalness: 0.0
-});
+const floorMat = makeSurfaceMaterial('planks', FLOOR_SIZE, FLOOR_SIZE);
 const floor = new THREE.Mesh(floorGeo, floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;

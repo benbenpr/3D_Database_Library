@@ -242,10 +242,9 @@ function createRelationRow(text, targetTable, extraClass = '') {
 function renderRelationRows(container, outgoing, incoming) {
     container.innerHTML = '';
 
-    const heading = document.createElement('h4');
-    heading.textContent = 'Relations';
-    container.appendChild(heading);
-
+    // No heading: this renders inside the panel's own Relations tab, whose button
+    // already names it. A second "Relations" title directly under it read as a
+    // duplicate.
     if (outgoing.length === 0 && incoming.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'relation-row relation-empty';

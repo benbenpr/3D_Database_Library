@@ -197,6 +197,17 @@ function placeChandelier(parentGroup, x, y, z) {
     });
 }
 
+// Bay module. These are the numbers that must stay constant for the hall to be
+// bakeable: change any of them and every previously baked lightmap is invalid.
+const HALL_WIDTH = 34;          // clear span, wall face to wall face
+const HALL_WALL_HEIGHT = 10;    // springing line of the vault
+const BAY_DEPTH = 10;           // one structural bay, column centre to column centre
+const SHELF_WALL_INSET = 1.6;   // shelf centre from the wall face
+const SCONCE_Y = 4.2;           // sconce height on the wall
+const WINDOW_SILL_Y = 2.0;      // addWindow measures from the sill, not the centre
+const CHANDELIER_BAY_INTERVAL = 3;
+const TABLE_SPACING = 9;        // reading tables down the centre of the nave
+
 function buildLibraryEnvironment(tableCount) {
     if (libraryRoomGroup) {
         scene.remove(libraryRoomGroup);
@@ -204,15 +215,54 @@ function buildLibraryEnvironment(tableCount) {
 
     libraryRoomGroup = new THREE.Group();
 
-    const radius = Math.max(18, tableCount * 5.5);
-    // Tightened from the walls' old 2.6x multiplier — the shelf ring sits at
-    // roughly `radius`, so the old value left a wide, mostly-empty band of
-    // floor between the furthest furniture and the walls.
-    const roomWidth = radius * 2.3;
-    const roomDepth = radius * 2.3;
-    const wallHeight = 10;
+    // The hall is a fixed-span nave divided into identical bays, rather than one
+    // room scaled to the schema.
+    //
+    // Every dimension used to be a function of the table count
+    // (roomWidth = roomDepth = max(18, tableCount * 5.5) * 2.3), so no two
+    // libraries were ever the same shape: four tables gave a 50-unit room, twenty
+    // gave a 253-unit one with the vault stretched to match. That is precisely why
+    // none of this could be lightmapped — a baked lightmap is welded to specific
+    // geometry at a specific scale, and this geometry was never the same twice.
+    //
+    // Fixing the span and growing the hall in whole bays makes every bay
+    // geometrically identical, so one bay can be baked once and repeated. It is
+    // also better architecture: a reading room is a long nave, not a circular
+    // arena, and it removes the wide empty band of floor the old derivation left
+    // between the furthest furniture and the walls.
+    const roomWidth = HALL_WIDTH;
+    const wallHeight = HALL_WALL_HEIGHT;
+
+    // One shelf per bay, alternating walls, plus an entrance bay for the desk and
+    // a closing bay at the far end. Every bay is then the same module: a shelf on
+    // one side, a window on the other, mirrored bay to bay.
+    const bayCount = Math.max(4, tableCount + 2);
+    const roomDepth = bayCount * BAY_DEPTH;
+
+    // Constant now, which is the whole point — the vault's cross-section is
+    // identical along the entire hall and identical between libraries.
     const vaultRadius = roomWidth / 2;
     const archHeight = vaultRadius * 0.45;
+
+    const frontZ = roomDepth / 2;
+    const bayCenterZ = k => frontZ - (k + 0.5) * BAY_DEPTH;
+
+    // Shelf slots, one per table, computed here rather than in build3DLibrary.
+    // Both this file and that one used to derive shelf positions from separately
+    // written copies of the same formula, which is a standing invitation for them
+    // to drift apart; the clutter placement then needed a third copy to avoid
+    // them. Now there is one list and everything reads it.
+    shelfSlots = [];
+    for (let i = 0; i < tableCount; i++) {
+        const side = (i % 2 === 0) ? -1 : 1;   // alternate walls down the hall
+        shelfSlots.push({
+            x: side * (roomWidth / 2 - SHELF_WALL_INSET),
+            z: bayCenterZ(i + 1),              // bay 0 is the entrance
+            side
+        });
+    }
+
+    const deskZ = bayCenterZ(0);
 
     roomBounds = { width: roomWidth, depth: roomDepth };
     // The room's footprint is only known here, and the skylight's shadow frustum
@@ -222,12 +272,15 @@ function buildLibraryEnvironment(tableCount) {
 
     // Furniture-scale wood, kept for the desk and the smaller props.
     const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture, normalMap: woodNormalMap, normalScale: WOOD_NORMAL_SCALE, roughness: 0.5 });
-    // The walls and vault are the largest surfaces in the room and were sharing
-    // the furniture material, so a single tile was smeared across tens of units.
-    // These carry the same physical grain scale as the floor (see makeWoodMaterial).
-    const sideWallMat = makeWoodMaterial(roomDepth, wallHeight);
-    const endWallMat = makeWoodMaterial(roomWidth, wallHeight);
-    const vaultMat = makeWoodMaterial(roomWidth, roomDepth, { side: THREE.DoubleSide });
+    // Pale plaster shell. The walls and vault are the largest surfaces in the room
+    // and were sharing the furniture's wood, which is what made the hall read as
+    // the inside of a barrel. Plaster also bounces the sconce light instead of
+    // swallowing it, so the bays now show a pool rather than a dim smudge.
+    const sideWallMat = makeSurfaceMaterial('plaster', roomDepth, wallHeight);
+    const endWallMat = makeSurfaceMaterial('plaster', roomWidth, wallHeight);
+    const vaultMat = makeSurfaceMaterial('plaster', roomWidth, roomDepth, { side: THREE.DoubleSide });
+    // Masonry for the structure, so the columns read as holding the room up.
+    const columnMat = makeSurfaceMaterial('stone', 1.2, wallHeight);
     const darkBeamMat = new THREE.MeshStandardMaterial({ color: 0x241609, roughness: 0.7 });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.2 });
 
@@ -296,14 +349,17 @@ function buildLibraryEnvironment(tableCount) {
     libraryRoomGroup.add(portraitLight);
     libraryRoomGroup.add(portraitLight.target);
 
-    // Structural ribs & columns, with wall-sconce lighting and a wall-decor slot
-    // recorded at the midpoint between each pair (filled in below).
-    const beamSpacing = 10;
-    const wallDecorSlots = [];
-    let bayIndex = 0;
-    for (let z = -roomDepth / 2 + 5; z <= roomDepth / 2 - 5; z += beamSpacing) {
+    // --- Bay structure ----------------------------------------------------
+    //
+    // Columns stand on every bay boundary, so a bay is bounded by a pair of them
+    // on each wall. Everything below is placed from the bay index rather than by
+    // stepping a raw z cursor, which is what keeps each bay an exact repeat of
+    // the last — the property the whole bake pipeline depends on.
+    for (let k = 0; k <= bayCount; k++) {
+        const z = frontZ - k * BAY_DEPTH;
         const colGeo = new THREE.BoxGeometry(1.2, wallHeight, 1.2);
-        const leftCol = new THREE.Mesh(colGeo, darkBeamMat);
+
+        const leftCol = new THREE.Mesh(colGeo, columnMat);
         leftCol.position.set(-roomWidth / 2 + 0.6, wallHeight / 2, z);
         libraryRoomGroup.add(leftCol);
         obstacles.push({ x: leftCol.position.x, z: leftCol.position.z, radius: 0.9 });
@@ -312,77 +368,84 @@ function buildLibraryEnvironment(tableCount) {
         rightCol.position.set(roomWidth / 2 - 0.6, wallHeight / 2, z);
         libraryRoomGroup.add(rightCol);
         obstacles.push({ x: rightCol.position.x, z: rightCol.position.z, radius: 0.9 });
-
-        // Wall sconces. Every bay gets a visible fixture, but only every other bay
-        // gets a real PointLight — see addWallSconce for why.
-        const lit = (bayIndex % 2) === 0;
-        addWallSconce(libraryRoomGroup, -roomWidth / 2, wallHeight * 0.5, z, 1, lit);
-        addWallSconce(libraryRoomGroup, roomWidth / 2, wallHeight * 0.5, z, -1, lit);
-        bayIndex++;
-
-        const midZ = z + beamSpacing / 2;
-        if (midZ <= roomDepth / 2 - 5) wallDecorSlots.push(midZ);
     }
 
-    // Fill the wall bays between columns with windows, paintings, and (nearest the
-    // desk) a bulletin board — alternating so the two side walls don't mirror exactly.
     const daytime = new Date().getHours() >= 6 && new Date().getHours() < 19;
     // Keep the room's own lighting in step with what the windows show.
     applyTimeOfDay(daytime);
     const dayWindowTexture = createWindowViewTexture(daytime);
-    // Only every other window carries a real light — same reasoning as the
-    // sconces in addWallSconce. The glass is emissive either way.
-    let windowIndex = 0;
-    let boardSlotIndex = -1;
-    let boardSlotDist = Infinity;
-    wallDecorSlots.forEach((z, i) => {
-        const dist = Math.abs(z - 10);
-        if (dist < boardSlotDist) { boardSlotDist = dist; boardSlotIndex = i; }
-    });
-    const paintingY = wallHeight * 0.5;
-    const windowSillY = 2.0; // addWindow measures from the sill (base of the arch), not center
-    wallDecorSlots.forEach((z, i) => {
-        if (i === boardSlotIndex) {
-            addBulletinBoard(libraryRoomGroup, -roomWidth / 2, paintingY, z, 1);
-            addWindow(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1, dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
-            addCurtains(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1);
-        } else if (i % 2 === 0) {
-            addWindow(libraryRoomGroup, -roomWidth / 2, windowSillY, z, 1, dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
-            addCurtains(libraryRoomGroup, -roomWidth / 2, windowSillY, z, 1);
-            addWallPainting(libraryRoomGroup, roomWidth / 2, paintingY, z, -1, i % 3);
-        } else {
-            addWallPainting(libraryRoomGroup, -roomWidth / 2, paintingY, z, 1, i % 3);
-            addWindow(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1, dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
-            addCurtains(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1);
-        }
-    });
 
-    placeChandelier(libraryRoomGroup, 0, wallHeight + 1.5, 0);
+    // Which wall each bay's shelf is on, so the decor knows which side is free.
+    const shelfSideByBay = new Map();
+    shelfSlots.forEach((slot, i) => shelfSideByBay.set(i + 1, slot.side));
+
+    // The bulletin board goes on a free wall in the entrance bay, where a reader
+    // actually walks past it.
+    let boardPlaced = false;
+    // Only every other window and sconce carries a real light — see addWallSconce.
+    let windowIndex = 0;
+
+    for (let k = 0; k < bayCount; k++) {
+        const z = bayCenterZ(k);
+        const shelfSide = shelfSideByBay.has(k) ? shelfSideByBay.get(k) : 0;
+
+        // Sconces sit below the window band on both walls of every bay.
+        const lit = (k % 2) === 0;
+        addWallSconce(libraryRoomGroup, -roomWidth / 2, SCONCE_Y, z, 1, lit);
+        addWallSconce(libraryRoomGroup, roomWidth / 2, SCONCE_Y, z, -1, lit);
+
+        // A window on whichever wall this bay's shelf does not occupy. Bays with
+        // no shelf (the entrance and the closing bay) get one on both walls.
+        [-1, 1].forEach(side => {
+            if (side === shelfSide) return;
+            const wallX = side * (roomWidth / 2);
+            const facing = -side;
+
+            if (!boardPlaced && k === 0 && side === -1) {
+                addBulletinBoard(libraryRoomGroup, wallX, WINDOW_SILL_Y + 1.2, z, facing);
+                boardPlaced = true;
+                return;
+            }
+
+            addWindow(libraryRoomGroup, wallX, WINDOW_SILL_Y, z, facing,
+                      dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
+            addCurtains(libraryRoomGroup, wallX, WINDOW_SILL_Y, z, facing);
+        });
+    }
+
+    // A chandelier every few bays down the centre line, instead of one lonely
+    // fixture that used to hang over the middle of a room of any size.
+    for (let k = 1; k < bayCount; k += CHANDELIER_BAY_INTERVAL) {
+        placeChandelier(libraryRoomGroup, 0, wallHeight + 1.5, bayCenterZ(k));
+    }
 
     // Front reception desk
     const deskGroup = new THREE.Group();
-    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 3), woodMat);
+    // Darker, redder timber than the shelves, so the desk reads as its own piece
+    // of furniture rather than as an extrusion of the floor.
+    const deskMat = makeSurfaceMaterial('wood', 8, 3, { color: 0x6b3a22, roughness: 0.45 });
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 3), deskMat);
     deskTop.position.set(0, 1.2, 0);
     deskTop.castShadow = true;
     deskGroup.add(deskTop);
 
-    const deskBase = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.2, 2.6), darkBeamMat);
+    const deskBase = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.2, 2.6), new THREE.MeshStandardMaterial({ color: 0x3a1d10, roughness: 0.6 }));
     deskBase.position.set(0, 0.6, 0);
     deskBase.castShadow = true;
     deskGroup.add(deskBase);
 
-    deskGroup.position.set(0, 0, 12);
+    deskGroup.position.set(0, 0, deskZ);
     libraryRoomGroup.add(deskGroup);
-    addContactShadow(libraryRoomGroup, 0, 12, 5.5);
+    addContactShadow(libraryRoomGroup, 0, deskZ, 5.5);
 
     // Front-desk exclusion collider, sized close to the desk's actual footprint
     // (deskTop is 8x3, deskBase 7.6x2.6) so the player can walk right up to it
     // instead of being stopped several units away.
-    obstacles.push({ x: 0, z: 12, halfW: 4.3, halfD: 1.9 });
+    obstacles.push({ x: 0, z: deskZ, halfW: 4.3, halfD: 1.9 });
 
     // Librarian, standing behind the desk facing the entrance — placed a bit
     // further back from the desk than the model's default stance.
-    placeLibrarian(libraryRoomGroup, 0, 9.7);
+    placeLibrarian(libraryRoomGroup, 0, deskZ - 2.3);
 
     const deskLedger = createRealisticBookMesh(0.35, 0.06, 0.5, '#5c2318');
     deskLedger.rotation.x = -Math.PI / 2;
@@ -406,24 +469,17 @@ function buildLibraryEnvironment(tableCount) {
     const rugMat = new THREE.MeshStandardMaterial({ color: 0x5c1f1f, roughness: 0.95 });
     const rug = new THREE.Mesh(new THREE.CircleGeometry(6.5, 32), rugMat);
     rug.rotation.x = -Math.PI / 2;
-    rug.position.set(0, 0.012, 12);
+    rug.position.set(0, 0.012, deskZ);
     rug.receiveShadow = true;
     libraryRoomGroup.add(rug);
     const rugBorder = new THREE.Mesh(new THREE.RingGeometry(6.0, 6.5, 32), new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.7, metalness: 0.2 }));
     rugBorder.rotation.x = -Math.PI / 2;
-    rugBorder.position.set(0, 0.013, 12);
+    rugBorder.position.set(0, 0.013, deskZ);
     libraryRoomGroup.add(rugBorder);
 
-    // Shelves get placed later (in build3DLibrary) around a circle using this exact
-    // formula — precompute their positions here so clutter placement can avoid them.
-    const shelfRadius = Math.max(14, tableCount * 5.5);
-    const shelfPositions = [];
-    for (let i = 0; i < tableCount; i++) {
-        const angle = (i / tableCount) * Math.PI * 2;
-        shelfPositions.push({ x: Math.cos(angle) * shelfRadius, z: Math.sin(angle) * shelfRadius });
-    }
-
-    addSceneClutter(libraryRoomGroup, radius, shelfPositions);
+    // shelfSlots is already the authoritative list of shelf positions, so the
+    // clutter placement reads it directly instead of re-deriving them.
+    addSceneClutter(libraryRoomGroup, { width: roomWidth, depth: roomDepth, deskZ }, shelfSlots);
 
     scene.add(libraryRoomGroup);
 }
@@ -1186,36 +1242,26 @@ function isNearAnyShelf(x, z, shelfPositions, minDist) {
     return false;
 }
 
-function addSceneClutter(group, radius, shelfPositions = []) {
+// `hall` is { width, depth, deskZ }; `shelfSlots` is the authoritative shelf list
+// from buildLibraryEnvironment.
+function addSceneClutter(group, hall, shelfSlots = []) {
     const tableMat = new THREE.MeshStandardMaterial({ map: woodTexture, normalMap: woodNormalMap, normalScale: WOOD_NORMAL_SCALE, color: 0x6b4a30, roughness: 0.55, metalness: 0.05 });
     const chairMat = new THREE.MeshStandardMaterial({ map: woodTexture, normalMap: woodNormalMap, normalScale: WOOD_NORMAL_SCALE, color: 0x5a3a24, roughness: 0.6, metalness: 0.05 });
 
-    let placedTables = 0;
-    let attempts = 0;
-    const placedTableCoords = [];
+    // Reading tables run down the centre of the nave, squared to the hall.
+    //
+    // They used to be scattered at random angles and distances inside the shelf
+    // ring, rejected by trial and error until they happened not to overlap — up
+    // to 400 attempts, and the result read as furniture dropped from a height.
+    // Real reading rooms line their tables up along the axis, and now that the
+    // hall has an axis they can simply be placed on it.
+    const firstTableZ = hall.deskZ - BAY_DEPTH * 1.5;
+    const lastTableZ = -hall.depth / 2 + BAY_DEPTH;
+    const tableCount = Math.max(1, Math.min(6, Math.floor((firstTableZ - lastTableZ) / TABLE_SPACING)));
 
-    // Reading tables (max 5), spaced at least 7.0 units apart
-    while (placedTables < 5 && attempts < 400) {
-        attempts++;
-        const angle = Math.random() * Math.PI * 2;
-        const dist = radius * (0.4 + Math.random() * 0.45);
-        const tx = Math.cos(angle) * dist;
-        const tz = Math.sin(angle) * dist;
-
-        if (tz > 4.5 || Math.sqrt(tx * tx + tz * tz) < 8.5) continue;
-        // Keep clear of the shelf ring (shelf footprint ~2.7 half-width + table/chair spread)
-        if (isNearAnyShelf(tx, tz, shelfPositions, 7.5)) continue;
-
-        let tooClose = false;
-        for (const coord of placedTableCoords) {
-            const dx = tx - coord.x;
-            const dz = tz - coord.z;
-            if (Math.sqrt(dx * dx + dz * dz) < 7.0) {
-                tooClose = true;
-                break;
-            }
-        }
-        if (tooClose) continue;
+    for (let i = 0; i < tableCount; i++) {
+        const tz = firstTableZ - i * TABLE_SPACING;
+        if (tz < lastTableZ) break;
 
         const tableGroup = createDetailedTable(tableMat);
 
@@ -1230,7 +1276,6 @@ function addSceneClutter(group, radius, shelfPositions = []) {
             { x: -1.0, z: -1.3, rot: 0 },
             { x: 1.0, z: -1.3, rot: 0 }
         ];
-
         chairOffsets.forEach(off => {
             const chair = createDetailedChair(chairMat);
             chair.position.set(off.x, 0, off.z);
@@ -1238,28 +1283,27 @@ function addSceneClutter(group, radius, shelfPositions = []) {
             tableGroup.add(chair);
         });
 
-        tableGroup.position.set(tx, 0, tz);
-        tableGroup.rotation.y = Math.random() * Math.PI * 2;
+        tableGroup.position.set(0, 0, tz);
         group.add(tableGroup);
-        addContactShadow(group, tx, tz, 2.3);
-
-        placedTableCoords.push({ x: tx, z: tz });
-        obstacles.push({ x: tx, z: tz, radius: 2.5 });
-        placedTables++;
+        addContactShadow(group, 0, tz, 2.3);
+        obstacles.push({ x: 0, z: tz, halfW: 2.2, halfD: 2.6 });
     }
 
-    // Floor book stacks
+    // Floor book stacks, left where a reader would set them down: in the aisle
+    // strip between the tables and the shelves, not out in the middle of the
+    // walking line.
     let placedPiles = 0;
-    attempts = 0;
+    let attempts = 0;
     const bookColors = ['#5c2318', '#2f4a34', '#2c2a4a', '#5c4420', '#24303f', '#3a2418'];
+    const aisleHalf = hall.width / 2 - SHELF_WALL_INSET - 3.2;
 
     while (placedPiles < 8 && attempts < 150) {
         attempts++;
-        const px = (Math.random() - 0.5) * radius * 1.5;
-        const pz = (Math.random() - 0.5) * radius * 1.5;
+        const px = (Math.random() - 0.5) * 2 * aisleHalf;
+        const pz = hall.deskZ - BAY_DEPTH - Math.random() * (hall.depth - BAY_DEPTH * 2.5);
 
-        if (pz > 4.5 || Math.sqrt(px * px + pz * pz) < 6) continue;
-        if (isNearAnyShelf(px, pz, shelfPositions, 6.5)) continue;
+        if (Math.abs(px) < 3.0) continue;                       // keep the centre line clear
+        if (isNearAnyShelf(px, pz, shelfSlots, 4.0)) continue;
 
         const pileGroup = new THREE.Group();
         const bookCount = 2 + Math.floor(Math.random() * 4);
@@ -1283,13 +1327,12 @@ function addSceneClutter(group, radius, shelfPositions = []) {
         placedPiles++;
     }
 
-    // A run of sofas spanning the entire back wall (opposite the entrance
-    // door), deepest into the room. `radius` here is the same value
-    // buildLibraryEnvironment used to derive roomWidth/roomDepth (both
-    // radius * 2.3), so half-extent = radius * 1.15. The wall span is tiled
-    // with sofa segments — widened to fill it exactly, capped at a handful
-    // of segments so a huge room gets a few long sofas rather than dozens.
-    const halfExtent = radius * 1.15;
+    // A run of sofas spanning the back wall (opposite the entrance door), at the
+    // far end of the nave. The span is tiled with sofa segments widened to fill
+    // it exactly, capped at a handful so a long hall gets a few wide sofas rather
+    // than dozens of narrow ones.
+    const halfExtent = hall.width / 2;
+    const backZ = -hall.depth / 2;
     const wallMargin = 1.6; // clearance from the corner columns
     const gap = 0.35;
     const minSofaWidth = 2.8;
@@ -1302,7 +1345,7 @@ function addSceneClutter(group, radius, shelfPositions = []) {
     for (let i = 0; i < sofaCount; i++) {
         const { group: sofaGroup, width: sofaW, depth: sofaD } = createSofa(sofaWidth);
         const sx = rowStartX + i * (sofaWidth + gap);
-        const sz = -(halfExtent - sofaD / 2 - 1.0);
+        const sz = backZ + sofaD / 2 + 1.2;
         sofaGroup.position.set(sx, 0, sz);
         group.add(sofaGroup);
         addContactShadow(group, sx, sz, Math.max(sofaW, sofaD) * 0.65);

@@ -9,6 +9,11 @@ let incomingRelationsIndex = {}; // tableName -> [{ from_table, foreign_key }] (
 let libraryRoomGroup = null;
 let roomBounds = { width: 300, depth: 300 };
 let obstacles = []; // colliders: { x, z, radius } or { x, z, halfW, halfD }
+// Where each table's bookshelf goes, one entry per table, in table order.
+// Produced by buildLibraryEnvironment (which owns the bay layout) and consumed
+// by build3DLibrary and the clutter placement, so the positions are derived once
+// rather than by three separate copies of the same formula.
+let shelfSlots = []; // { x, z, side }
 
 // viewMode: 'walking' (free-roam) | 'transitioning' (camera animating) | 'shelf' (inspecting shelf, books clickable) | 'book' (a book is open)
 let viewMode = 'walking';

@@ -81,6 +81,14 @@ function showTableDetails(tableData) {
     const incoming = incomingRelationsIndex[tableData.name] || [];
     renderRelationRows(relList, outgoing, incoming);
 
+    // Relations live on their own tab now, so the count goes on the tab button —
+    // otherwise there is nothing to tell you whether opening it is worthwhile.
+    const relationsCount = document.getElementById('relations-count');
+    if (relationsCount) {
+        const total = outgoing.length + incoming.length;
+        relationsCount.textContent = total > 0 ? ` ${total}` : '';
+    }
+
     renderPanelIndexes(tableData.name);
     renderPanelTriggers(tableData.name);
 
@@ -233,6 +241,12 @@ function exitShelfView() {
 
 function openBook(bookMesh) {
     if (bookAnim) return;
+
+    // Draw this book's page spread if it has not been read before. Doing it here
+    // rather than at library-build time is what keeps build3DLibrary fast on
+    // large schemas; the draw is a few milliseconds and happens under the
+    // open animation, so it is not visible.
+    ensureBookPageTexture(bookMesh);
 
     viewMode = 'book';
     document.getElementById('shelf-hint').style.display = 'none';
