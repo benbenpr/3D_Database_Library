@@ -63,10 +63,9 @@ function createChandelier() {
     });
 
     // Hangs roughly 8 units above the floor of the hall it lights.
-    const light = new THREE.PointLight(0xffb26a, legacyToCandela(3.5, 30, 8, 1.5), 30, 2);
-    light.position.set(0, 0, 0);
-    light.castShadow = true;
+    const light = createChandelierLight(0);
     group.add(light);
+    group.add(light.target);
 
     return group;
 }
@@ -79,11 +78,32 @@ function createChandelier() {
 // shadow map's depth precision on empty space far beyond anything this light
 // can even reach.
 function createChandelierLight(yOffset = 0) {
-    const light = new THREE.PointLight(0xffb26a, legacyToCandela(3.5, 30, 8, 1.5), 30, 2);
+    // A wide downward spot, not an omni.
+    //
+    // An omni here put a hard bright ellipse on the vault directly above the
+    // fixture: it was calibrated to light the floor about 8 units below, but the
+    // ceiling is only a few units above, and inverse-square does not care which
+    // one you meant — at 6 units the vault was receiving roughly three times the
+    // illuminance that reads as white on plaster.
+    //
+    // A real chandelier has a canopy over its lamps that stops exactly this, and
+    // a downward spot is the cheapest honest equivalent. The wide angle and heavy
+    // penumbra keep the pool on the floor soft rather than making it read as a
+    // theatre spotlight.
+    const light = new THREE.SpotLight(
+        0xffb26a,
+        legacyToCandela(3.5, 30, 8, 1.5),
+        34,
+        Math.PI / 2.4,   // ~75 degrees half-angle
+        0.9,             // penumbra: almost entirely falloff, no visible rim
+        2
+    );
     light.position.set(0, yOffset, 0);
+    light.target.position.set(0, yOffset - 10, 0);
     light.castShadow = true;
-    light.shadow.camera.near = 0.3;
-    light.shadow.camera.far = 20;
+    light.shadow.camera.near = 0.5;
+    light.shadow.camera.far = 34;
+    light.shadow.mapSize.set(1024, 1024);
     return light;
 }
 
@@ -191,7 +211,9 @@ function placeChandelier(parentGroup, x, y, z) {
         // of leaving it at the attachment point, where it sat right on top of
         // the densest, thinnest part of the mesh.
         const lightY = -(template.userData.hangHeight || 0) * 0.45;
-        wrapper.add(createChandelierLight(lightY));
+        const chandelierLight = createChandelierLight(lightY);
+        wrapper.add(chandelierLight);
+        wrapper.add(chandelierLight.target);   // a spot aims at its target object
         wrapper.position.set(x, y, z);
         parentGroup.add(wrapper);
     });
@@ -202,11 +224,22 @@ function placeChandelier(parentGroup, x, y, z) {
 const HALL_WIDTH = 34;          // clear span, wall face to wall face
 const HALL_WALL_HEIGHT = 10;    // springing line of the vault
 const BAY_DEPTH = 10;           // one structural bay, column centre to column centre
-const SHELF_WALL_INSET = 1.6;   // shelf centre from the wall face
+// Shelf centre from the wall face. The columns project 1.2 from the wall, so a
+// 2.0-deep shelf centred at 1.6 had its back 0.6 behind the column front face:
+// they never actually intersected (columns sit on bay boundaries, shelves on bay
+// centres) but from any oblique angle down the hall they merged into each other.
+// 2.4 puts the shelf back clear of the column line.
+const SHELF_WALL_INSET = 2.4;
 const SCONCE_Y = 4.2;           // sconce height on the wall
 const WINDOW_SILL_Y = 2.0;      // addWindow measures from the sill, not the centre
 const CHANDELIER_BAY_INTERVAL = 3;
+// Caps on how many fixtures of each kind may carry a real light, whatever the
+// hall's length. See the stride derivation in buildLibraryEnvironment.
+const LIT_SCONCE_BUDGET = 5;
+const LIT_WINDOW_BUDGET = 5;
+const CHANDELIER_BUDGET = 4;
 const TABLE_SPACING = 9;        // reading tables down the centre of the nave
+const SOFA_WIDTH = 2.3;         // a sofa is a sofa; it does not stretch to fit a wall
 
 function buildLibraryEnvironment(tableCount) {
     if (libraryRoomGroup) {
@@ -233,10 +266,15 @@ function buildLibraryEnvironment(tableCount) {
     const roomWidth = HALL_WIDTH;
     const wallHeight = HALL_WALL_HEIGHT;
 
-    // One shelf per bay, alternating walls, plus an entrance bay for the desk and
-    // a closing bay at the far end. Every bay is then the same module: a shelf on
-    // one side, a window on the other, mirrored bay to bay.
-    const bayCount = Math.max(4, tableCount + 2);
+    // One shelf per bay, alternating walls, with three bays reserved: a vestibule
+    // you arrive into, the desk bay behind it, and a closing bay at the far end.
+    // Every shelf bay is then the same module: a shelf on one side, a window on
+    // the other, mirrored bay to bay.
+    //
+    // The vestibule is its own bay rather than sharing one with the desk. Sharing
+    // put the desk about four units from the door, so you spawned already on top
+    // of it with nowhere to stand and no view down the hall.
+    const bayCount = Math.max(5, tableCount + 3);
     const roomDepth = bayCount * BAY_DEPTH;
 
     // Constant now, which is the whole point — the vault's cross-section is
@@ -257,12 +295,13 @@ function buildLibraryEnvironment(tableCount) {
         const side = (i % 2 === 0) ? -1 : 1;   // alternate walls down the hall
         shelfSlots.push({
             x: side * (roomWidth / 2 - SHELF_WALL_INSET),
-            z: bayCenterZ(i + 1),              // bay 0 is the entrance
+            z: bayCenterZ(i + 2),              // bays 0 and 1 are vestibule and desk
             side
         });
     }
 
-    const deskZ = bayCenterZ(0);
+    // Bay 1: one clear bay back from the entrance.
+    const deskZ = bayCenterZ(1);
 
     roomBounds = { width: roomWidth, depth: roomDepth };
     // The room's footprint is only known here, and the skylight's shadow frustum
@@ -377,12 +416,28 @@ function buildLibraryEnvironment(tableCount) {
 
     // Which wall each bay's shelf is on, so the decor knows which side is free.
     const shelfSideByBay = new Map();
-    shelfSlots.forEach((slot, i) => shelfSideByBay.set(i + 1, slot.side));
+    shelfSlots.forEach((slot, i) => shelfSideByBay.set(i + 2, slot.side));
 
     // The bulletin board goes on a free wall in the entrance bay, where a reader
     // actually walks past it.
     let boardPlaced = false;
-    // Only every other window and sconce carries a real light — see addWallSconce.
+
+    // How often a fixture carries a real light, as opposed to just glowing.
+    //
+    // Every bay gets its fixtures, but the number that are actually *lit* has to
+    // stay bounded, because a forward renderer prices every light against every
+    // lit fragment — and this hall's length now grows with the schema. Lighting
+    // a fixed fraction of bays would mean a 30-table database paid for roughly
+    // three times the per-fragment cost of a 10-table one, purely for lights too
+    // far down the nave to be told apart.
+    //
+    // Deriving a stride from the bay count instead keeps the lit-fixture budget
+    // roughly constant however long the hall gets. The unlit fixtures still read
+    // as lit: their emissive glass is what the eye actually picks up.
+    const sconceStride = Math.max(2, Math.ceil(bayCount / LIT_SCONCE_BUDGET));
+    const windowStride = Math.max(2, Math.ceil(bayCount / LIT_WINDOW_BUDGET));
+    const chandelierStride = Math.max(CHANDELIER_BAY_INTERVAL,
+                                      Math.ceil(bayCount / CHANDELIER_BUDGET));
     let windowIndex = 0;
 
     for (let k = 0; k < bayCount; k++) {
@@ -390,7 +445,7 @@ function buildLibraryEnvironment(tableCount) {
         const shelfSide = shelfSideByBay.has(k) ? shelfSideByBay.get(k) : 0;
 
         // Sconces sit below the window band on both walls of every bay.
-        const lit = (k % 2) === 0;
+        const lit = (k % sconceStride) === 0;
         addWallSconce(libraryRoomGroup, -roomWidth / 2, SCONCE_Y, z, 1, lit);
         addWallSconce(libraryRoomGroup, roomWidth / 2, SCONCE_Y, z, -1, lit);
 
@@ -407,15 +462,21 @@ function buildLibraryEnvironment(tableCount) {
                 return;
             }
 
+            const windowLit = (windowIndex++ % windowStride) === 0;
             addWindow(libraryRoomGroup, wallX, WINDOW_SILL_Y, z, facing,
-                      dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
+                      dayWindowTexture, daytime, windowLit);
             addCurtains(libraryRoomGroup, wallX, WINDOW_SILL_Y, z, facing);
+            // Shafts only on the windows that actually carry a light, so the
+            // visible beam and the illumination agree with each other.
+            if (windowLit) {
+                addWindowLightShaft(libraryRoomGroup, wallX, WINDOW_SILL_Y, z, facing, daytime);
+            }
         });
     }
 
     // A chandelier every few bays down the centre line, instead of one lonely
     // fixture that used to hang over the middle of a room of any size.
-    for (let k = 1; k < bayCount; k += CHANDELIER_BAY_INTERVAL) {
+    for (let k = 1; k < bayCount; k += chandelierStride) {
         placeChandelier(libraryRoomGroup, 0, wallHeight + 1.5, bayCenterZ(k));
     }
 
@@ -480,6 +541,19 @@ function buildLibraryEnvironment(tableCount) {
     // shelfSlots is already the authoritative list of shelf positions, so the
     // clutter placement reads it directly instead of re-deriving them.
     addSceneClutter(libraryRoomGroup, { width: roomWidth, depth: roomDepth, deskZ }, shelfSlots);
+
+    // Put the reader in the vestibule, facing down the hall.
+    //
+    // The spawn used to be a hardcoded z of 18 in state.js, chosen when the room
+    // was a fixed-ish square centred on the origin. Now that the hall's length
+    // follows the schema, a constant z means something different in every
+    // library — usually somewhere out in the middle of the nave, past the desk.
+    // Deriving it from the entrance bay puts you at the door in all of them.
+    player.position.set(0, 0, frontZ - 4);
+    yaw = 0;      // yaw 0 looks toward -Z, which is down the hall
+    pitch = 0;
+    avatarMesh.position.set(player.position.x, 0, player.position.z);
+    camera.position.set(player.position.x, player.height, player.position.z);
 
     scene.add(libraryRoomGroup);
 }
@@ -1020,6 +1094,110 @@ function addWindow(group, wallX, y, z, facingSign, viewTexture, daytime, lit = t
     }
 }
 
+// Light shafts through the windows.
+//
+// This is the one item on the "bake it in Blender" list that cannot be baked.
+// A volumetric in Cycles or EEVEE is raymarched through a volume; there is no
+// such thing in glTF, so nothing survives the export. Every real-time renderer
+// fakes it the same way, and has for twenty years: build the shaft as actual
+// geometry and make it look like light.
+//
+// Three details do the work here:
+//
+//  * Additive blending with depthWrite off. Light adds to what is behind it and
+//    never occludes it, and the slabs must not fight each other in the depth
+//    buffer.
+//  * A gradient that fades at BOTH ends. A shaft that stops abruptly reads as a
+//    solid object; real airborne dust scatters less the further it gets from
+//    the window, and the mouth of the beam has to dissolve into the glass.
+//  * FrontSide, not DoubleSide. Seeing the far wall of the box from inside it
+//    is what makes this kind of effect look like cellophane.
+//
+// The shaft is a flattened box rather than a cone because these windows are tall
+// rectangles with mullions: the light that comes through is a slab, not a cone.
+function createLightShaftTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+
+    // U runs along the shaft, away from the window.
+    const grad = ctx.createLinearGradient(0, 0, 64, 0);
+    grad.addColorStop(0.00, 'rgba(255, 244, 214, 0.00)');  // dissolve into the glass
+    grad.addColorStop(0.12, 'rgba(255, 244, 214, 0.85)');
+    grad.addColorStop(0.45, 'rgba(255, 236, 196, 0.42)');
+    grad.addColorStop(1.00, 'rgba(255, 228, 180, 0.00)');  // scatter out into the room
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+
+    // Soften the long edges so the slab has no hard boundary.
+    const edge = ctx.createLinearGradient(0, 0, 0, 64);
+    edge.addColorStop(0.00, 'rgba(0, 0, 0, 1)');
+    edge.addColorStop(0.22, 'rgba(0, 0, 0, 0)');
+    edge.addColorStop(0.78, 'rgba(0, 0, 0, 0)');
+    edge.addColorStop(1.00, 'rgba(0, 0, 0, 1)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.globalCompositeOperation = 'source-over';
+
+    return colorCanvasTexture(canvas);
+}
+
+let lightShaftTexture = null;
+
+// Adds a shaft angling down into the room from a window at (wallX, y, z).
+// `facingSign` points into the room, matching addWindow's convention.
+function addWindowLightShaft(group, wallX, y, z, facingSign, daytime) {
+    if (!lightShaftTexture) lightShaftTexture = createLightShaftTexture();
+
+    const length = daytime ? 16 : 11;
+    const width = 2.6;      // a little wider than the glass, as scattered light is
+    const height = 3.4;
+
+    const material = new THREE.MeshBasicMaterial({
+        map: lightShaftTexture,
+        color: daytime ? 0xdcecff : 0x5a6ea8,
+        transparent: true,
+        opacity: daytime ? 0.5 : 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        fog: false
+    });
+
+    // Three slabs at slightly different angles rather than one. A single plane
+    // vanishes when viewed edge-on, and crossing them keeps the shaft readable
+    // from anywhere in the aisle without needing a camera-facing billboard.
+    const shaft = new THREE.Group();
+    const slabGeo = new THREE.PlaneGeometry(length, height);
+
+    [-0.28, 0, 0.28].forEach((roll, i) => {
+        const slab = new THREE.Mesh(slabGeo, material);
+        // The plane's +X becomes the direction of travel into the room.
+        slab.rotation.z = roll;
+        slab.renderOrder = 10 + i;
+        shaft.add(slab);
+    });
+
+    // A horizontal slab too, so the shaft has thickness looked at from below.
+    const flat = new THREE.Mesh(new THREE.PlaneGeometry(length, width), material);
+    flat.rotation.x = Math.PI / 2;
+    flat.renderOrder = 13;
+    shaft.add(flat);
+
+    // Aim it: out from the wall, angled down toward the floor of the aisle.
+    shaft.position.set(wallX + facingSign * 0.6, y + height * 0.55, z);
+    shaft.rotation.y = facingSign > 0 ? 0 : Math.PI;
+    // Tilt so the far end of the shaft lands on the floor rather than hanging
+    // level in mid-air, which is the giveaway that it is a flat card.
+    shaft.rotation.z = -0.42;
+    shaft.scale.x = facingSign > 0 ? 1 : 1;
+
+    group.add(shaft);
+    return shaft;
+}
+
 // Curtains hung open at the sides of a window (dimensions must match addWindow's
 // winWidth/straightH/archH) — drawn back rather than drawn across, so the arched
 // glass and its view stay fully visible instead of being covered.
@@ -1171,65 +1349,163 @@ function createDetailedChair(chairMat) {
 // the -Z side. `width` lets it stretch into a long bench-style sofa — the
 // seat/backrest cushion count scales with it (~1 per 0.9 units) so a wide
 // segment still reads as a real multi-seat sofa instead of one stretched slab.
+// A buttoned leather Chesterfield, which is what a reading room of this period
+// actually had, rather than the flat slab-and-seams sofa that was here before.
+//
+// Three things carry the style, and none of them are the silhouette:
+//
+//  * Rolled arms and a rolled back. Every edge on the old one was a hard 90°
+//    box corner, so nothing ever caught a highlight; cylinders along the arm
+//    tops and back give the leather a continuous lit edge, which is most of
+//    what makes leather read as leather.
+//  * Deep buttoning. The diamond of sunken buttons is the single most
+//    recognisable thing about this kind of furniture — done here as small dark
+//    spheres set into the back, on a staggered grid.
+//  * Turned feet and a brass nail line. The studs along the arm fronts pick up
+//    the same brass as the sconces and the picture frames, so the sofa belongs
+//    to the same room as everything else.
 function createSofa(width = 2.2) {
     const group = new THREE.Group();
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x5c2a1e, roughness: 0.55, metalness: 0.06 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.7 });
-    const feetMat = new THREE.MeshStandardMaterial({ color: 0x1b0e07, roughness: 0.6, metalness: 0.2 });
 
-    const seatWidth = width, seatDepth = 0.95, seatHeight = 0.48, footHeight = 0.15;
+    // Deep oxblood, not the brighter tan it started as. Every light in this hall
+    // is warm, so a red-orange leather gets pushed the rest of the way to
+    // terracotta by the lighting and ends up the loudest thing in the room. The
+    // colour has to be picked against the light it will sit under, not in
+    // isolation.
+    const leatherMat = new THREE.MeshStandardMaterial({
+        color: 0x47201a,
+        roughness: 0.46,      // aged leather is soft-sheened, not matte
+        metalness: 0.0
+    });
+    const deepLeatherMat = new THREE.MeshStandardMaterial({
+        color: 0x2e1410,      // the shaded creases between buttons
+        roughness: 0.55
+    });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.85, roughness: 0.3 });
+    const woodFootMat = new THREE.MeshStandardMaterial({ color: 0x2b1810, roughness: 0.55 });
+
+    const seatWidth = width;
+    const seatDepth = 1.05;
+    const seatHeight = 0.42;
+    const footHeight = 0.16;
     const seatY = footHeight + seatHeight / 2;
-    const cushionCount = Math.max(1, Math.round(seatWidth / 0.9));
-    const cushionSpacing = seatWidth / cushionCount;
+    const armHeight = 0.62;
+    const backHeight = 0.86;
+
+    // --- Seat -------------------------------------------------------------
+    const armThickness = 0.26;
+    const innerWidth = seatWidth - armThickness * 2;
 
     const base = new THREE.Mesh(new THREE.BoxGeometry(seatWidth, seatHeight, seatDepth), leatherMat);
     base.position.y = seatY;
     base.castShadow = true;
+    base.receiveShadow = true;
     group.add(base);
 
-    const backrest = new THREE.Mesh(new THREE.BoxGeometry(seatWidth, 0.85, 0.22), leatherMat);
-    backrest.position.set(0, seatY + seatHeight / 2 + 0.42, -seatDepth / 2 + 0.11);
+    // Seat cushions as separate rounded pads, so the seat is not one long slab.
+    const cushionCount = Math.max(1, Math.round(innerWidth / 0.78));
+    const cushionSpacing = innerWidth / cushionCount;
+    for (let i = 0; i < cushionCount; i++) {
+        const cx = -innerWidth / 2 + cushionSpacing * (i + 0.5);
+        // Pads all but meet: a hairline seam reads as separate cushions, whereas
+        // the visible slot the earlier gap left just showed the frame underneath.
+        const pad = new THREE.Mesh(
+            new THREE.BoxGeometry(cushionSpacing - 0.03, 0.14, seatDepth * 0.86),
+            leatherMat
+        );
+        pad.position.set(cx, seatY + seatHeight / 2 + 0.05, 0.02);
+        pad.castShadow = true;
+        group.add(pad);
+
+        // The rolled front lip of each cushion, tucked against the pad rather
+        // than standing proud of it.
+        const lip = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.065, 0.065, cushionSpacing - 0.03, 12),
+            leatherMat
+        );
+        lip.rotation.z = Math.PI / 2;
+        lip.position.set(cx, seatY + seatHeight / 2 + 0.035, seatDepth * 0.43 - 0.01);
+        group.add(lip);
+    }
+
+    // --- Back -------------------------------------------------------------
+    const backZ = -seatDepth / 2 + 0.14;
+    const backY = seatY + seatHeight / 2 + backHeight / 2;
+
+    const backrest = new THREE.Mesh(new THREE.BoxGeometry(innerWidth, backHeight, 0.26), deepLeatherMat);
+    backrest.position.set(0, backY, backZ);
     backrest.castShadow = true;
     group.add(backrest);
 
-    // Seat and backrest cushion seams, one between each individual seat
-    for (let i = 1; i < cushionCount; i++) {
-        const seamX = -seatWidth / 2 + i * cushionSpacing;
-        const seatSeam = new THREE.Mesh(new THREE.BoxGeometry(0.03, seatHeight * 0.85, seatDepth * 0.85), trimMat);
-        seatSeam.position.set(seamX, seatY, 0);
-        group.add(seatSeam);
+    // Rolled top rail — the lit edge along the whole back.
+    const backRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, innerWidth, 12), leatherMat);
+    backRoll.rotation.z = Math.PI / 2;
+    backRoll.position.set(0, backY + backHeight / 2, backZ + 0.02);
+    backRoll.castShadow = true;
+    group.add(backRoll);
 
-        const backSeam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.75, 0.16), trimMat);
-        backSeam.position.set(seamX, seatY + seatHeight / 2 + 0.42, -seatDepth / 2 + 0.12);
-        group.add(backSeam);
+    // Deep buttoning, on a staggered diamond grid.
+    const buttonGeo = new THREE.SphereGeometry(0.032, 8, 8);
+    const buttonRows = 2;
+    const buttonCols = Math.max(2, Math.round(innerWidth / 0.42));
+    for (let r = 0; r < buttonRows; r++) {
+        const stagger = (r % 2) * 0.5;
+        const rowY = backY - backHeight * 0.22 + r * (backHeight * 0.42);
+        for (let c = 0; c < buttonCols; c++) {
+            const t = (c + 0.5 + stagger) / buttonCols;
+            if (t <= 0.02 || t >= 0.98) continue;
+            const button = new THREE.Mesh(buttonGeo, deepLeatherMat);
+            button.position.set(-innerWidth / 2 + t * innerWidth, rowY, backZ + 0.13);
+            group.add(button);
+        }
     }
 
-    const armGeo = new THREE.BoxGeometry(0.22, 0.55, seatDepth);
+    // --- Rolled arms ------------------------------------------------------
     [-1, 1].forEach(side => {
-        const arm = new THREE.Mesh(armGeo, leatherMat);
-        arm.position.set(side * (seatWidth / 2 - 0.11), seatY + 0.28, 0);
-        arm.castShadow = true;
-        group.add(arm);
+        const armX = side * (seatWidth / 2 - armThickness / 2);
+
+        const armBody = new THREE.Mesh(
+            new THREE.BoxGeometry(armThickness, armHeight, seatDepth),
+            leatherMat
+        );
+        armBody.position.set(armX, seatY + armHeight / 2 - 0.04, 0);
+        armBody.castShadow = true;
+        group.add(armBody);
+
+        // The roll along the top of the arm, running front to back.
+        const roll = new THREE.Mesh(
+            new THREE.CylinderGeometry(armThickness / 2, armThickness / 2, seatDepth, 12),
+            leatherMat
+        );
+        roll.rotation.x = Math.PI / 2;
+        roll.position.set(armX, seatY + armHeight - 0.04, 0);
+        roll.castShadow = true;
+        group.add(roll);
+
+        // Brass nail heads along the arm front — the detail that ties the sofa
+        // to the brass elsewhere in the room.
+        for (let i = 0; i < 5; i++) {
+            const stud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), brassMat);
+            stud.position.set(armX, seatY + 0.04 + i * 0.13, seatDepth / 2 + 0.005);
+            group.add(stud);
+        }
     });
 
-    const footGeo = new THREE.CylinderGeometry(0.05, 0.04, footHeight, 8);
-    const footInsetX = Math.min(0.15, seatWidth / 2 - 0.05);
+    // --- Turned feet ------------------------------------------------------
+    const footInsetX = Math.min(0.18, seatWidth / 2 - 0.05);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        const foot = new THREE.Mesh(footGeo, feetMat);
-        foot.position.set(sx * (seatWidth / 2 - footInsetX), footHeight / 2, sz * (seatDepth / 2 - 0.15));
+        const foot = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.055, 0.038, footHeight, 10),
+            woodFootMat
+        );
+        foot.position.set(sx * (seatWidth / 2 - footInsetX), footHeight / 2, sz * (seatDepth / 2 - 0.16));
         group.add(foot);
-    });
 
-    // A throw cushion on every other seat, for a lived-in look
-    for (let i = 0; i < cushionCount; i += 2) {
-        const cx = -seatWidth / 2 + cushionSpacing * (i + 0.5);
-        const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.32, 0.12), trimMat);
-        cushion.rotation.z = (Math.random() - 0.5) * 0.3;
-        cushion.rotation.y = (Math.random() - 0.5) * 0.4;
-        cushion.position.set(cx, seatY + seatHeight / 2 + 0.16, -seatDepth / 2 + 0.35);
-        cushion.castShadow = true;
-        group.add(cushion);
-    }
+        // Brass ferrule at the base, as the period furniture had.
+        const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 10), brassMat);
+        ferrule.position.set(foot.position.x, 0.015, foot.position.z);
+        group.add(ferrule);
+    });
 
     return { group, width: seatWidth, depth: seatDepth };
 }
@@ -1327,24 +1603,30 @@ function addSceneClutter(group, hall, shelfSlots = []) {
         placedPiles++;
     }
 
-    // A run of sofas spanning the back wall (opposite the entrance door), at the
-    // far end of the nave. The span is tiled with sofa segments widened to fill
-    // it exactly, capped at a handful so a long hall gets a few wide sofas rather
-    // than dozens of narrow ones.
-    const halfExtent = hall.width / 2;
+    // A row of sofas against the back wall, at the far end of the nave.
+    //
+    // These used to be stretched to fill the wall exactly — the width was
+    // whatever was left after dividing the span — which produced sofas nearly
+    // five metres long. Nothing about the modelling could survive that: the
+    // cushions, the arms and the buttoning were all sized for furniture, and at
+    // that width the whole thing read as a bench with studs on it.
+    //
+    // Furniture is a fixed size. Fit as many as the wall takes, space them
+    // evenly, and let the leftover fall into the gaps where it belongs.
     const backZ = -hall.depth / 2;
-    const wallMargin = 1.6; // clearance from the corner columns
-    const gap = 0.35;
-    const minSofaWidth = 2.8;
-    const maxSofas = 6;
-    const availableWidth = halfExtent * 2 - wallMargin * 2;
-    const sofaCount = Math.min(maxSofas, Math.max(2, Math.floor((availableWidth + gap) / (minSofaWidth + gap))));
-    const sofaWidth = (availableWidth - (sofaCount - 1) * gap) / sofaCount;
-    const rowStartX = -(sofaCount * sofaWidth + (sofaCount - 1) * gap) / 2 + sofaWidth / 2;
+    const wallMargin = 2.0;   // clearance from the corner columns
+    const minGap = 0.6;
+    const availableWidth = hall.width - wallMargin * 2;
+    const sofaCount = Math.max(1, Math.min(4, Math.floor((availableWidth + minGap) / (SOFA_WIDTH + minGap))));
+    const spacing = sofaCount > 1
+        ? (availableWidth - SOFA_WIDTH) / (sofaCount - 1)
+        : 0;
+    const rowStartX = sofaCount > 1 ? -(availableWidth - SOFA_WIDTH) / 2 : 0;
+    const sofaWidth = SOFA_WIDTH;
 
     for (let i = 0; i < sofaCount; i++) {
         const { group: sofaGroup, width: sofaW, depth: sofaD } = createSofa(sofaWidth);
-        const sx = rowStartX + i * (sofaWidth + gap);
+        const sx = rowStartX + i * spacing;
         const sz = backZ + sofaD / 2 + 1.2;
         sofaGroup.position.set(sx, 0, sz);
         group.add(sofaGroup);

@@ -375,9 +375,22 @@ function showBookDetails(book) {
     document.getElementById('book-detail-title').innerText = column.name;
     document.getElementById('book-detail-table').innerText = `from ${table}`;
 
+    // Built as DOM nodes, not an innerHTML string.
+    //
+    // `raw` and `detail` come straight out of the uploaded .sql file — `raw` is
+    // the column's declared type verbatim — so interpolating them into innerHTML
+    // let a crafted schema inject markup and run script on this origin. That is a
+    // real escalation and not a theoretical one: everything this app persists
+    // (the schema, the transpiled INSERT statements with their row data, the
+    // notes, the SQL history) lives in localStorage on the same origin, so script
+    // running here can read all of it.
     const { friendly, detail, raw } = describeColumnType(column.type);
-    document.getElementById('book-detail-type').innerHTML =
-        `${friendly}${detail ? ' · ' + detail : ''} <span class="type-raw">(${raw})</span>`;
+    const typeEl = document.getElementById('book-detail-type');
+    typeEl.textContent = `${friendly}${detail ? ' · ' + detail : ''} `;
+    const rawEl = document.createElement('span');
+    rawEl.className = 'type-raw';
+    rawEl.textContent = `(${raw})`;
+    typeEl.appendChild(rawEl);
 
     const badgesEl = document.getElementById('book-detail-badges');
     badgesEl.innerHTML = '';

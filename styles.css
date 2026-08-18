@@ -2225,3 +2225,48 @@ body {
     color: #888;
     font-style: italic;
 }
+/* --- "Stored on this computer" panel (computer GUI, Upload tab) ----------- */
+#stored-data-section {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+#stored-data-list {
+    list-style: none;
+    margin: 10px 0 14px;
+    padding: 0;
+    font-size: 0.85rem;
+    color: #ccc;
+}
+
+#stored-data-list li {
+    padding: 5px 0 5px 14px;
+    border-left: 2px solid rgba(212, 175, 55, 0.45);
+    margin-bottom: 4px;
+}
+
+#stored-data-list li.stored-empty {
+    color: #777;
+    border-left-color: rgba(255, 255, 255, 0.12);
+}
+
+.danger-btn {
+    border-color: #c0392b;
+    color: #e8776a;
+}
+
+.danger-btn:hover:not(:disabled) {
+    background: rgba(192, 57, 43, 0.15);
+}
+
+.danger-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #777;
+}
+
+#forget-data-result:empty {
+    display: none;
+}

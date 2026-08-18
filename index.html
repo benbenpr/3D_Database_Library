@@ -201,6 +201,28 @@
                         <p class="computer-tab-hint">Replace the current library with a different <code>.sql</code> file.</p>
                         <label for="sql-file-reload" class="action-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Extra/Default/icon_repeat_light.png" alt="">Choose SQL File</label>
                         <input type="file" id="sql-file-reload" accept=".sql" style="display:none;">
+
+                        <div id="stored-data-section">
+                            <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/key-password-svgrepo-com.svg" alt="">Stored on this computer</h4>
+                            <p class="computer-tab-hint">
+                                So the library is still here when you come back, this browser keeps
+                                your last upload — including the <code>INSERT</code> statements, which
+                                means real rows from your database — plus your notes and query history.
+                                It is unencrypted and it does not expire. On a shared machine, anyone
+                                using this browser profile can see it.
+                            </p>
+                            <p class="computer-tab-hint stored-origin-line">
+                                Stored against <code id="stored-data-origin"></code> — opening this app
+                                on a different host or port (<code>localhost</code> vs
+                                <code>127.0.0.1</code>, or another <code>--port</code>) is a separate
+                                store that this page cannot see or clear.
+                            </p>
+                            <ul id="stored-data-list"></ul>
+                            <button type="button" id="forget-data-btn" class="action-btn danger-btn">
+                                Forget everything stored here
+                            </button>
+                            <p class="computer-tab-hint" id="forget-data-result" role="status"></p>
+                        </div>
                     </div>
 
                     <div class="computer-tab-panel" id="tab-schema-map">
@@ -524,6 +546,7 @@ COMMIT;</pre>
     <script src="js/controller/uploadController.js"></script>
     <script src="js/controller/notesController.js"></script>
     <script src="js/controller/hudController.js"></script>
+    <script src="js/controller/storedDataController.js"></script>
 
     <script src="js/main.js"></script>
 </body>

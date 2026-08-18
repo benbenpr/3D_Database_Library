@@ -21,6 +21,9 @@ let viewMode = 'walking';
 const mouseNDC = new THREE.Vector2();
 
 const player = {
+    // Placeholder only. buildLibraryEnvironment moves the reader to the entrance
+    // bay of whatever hall it just built — a fixed z here cannot be right, since
+    // the hall's length now depends on the schema.
     position: new THREE.Vector3(0, 0, 18),
     velocity: new THREE.Vector3(),
     height: 1.7,

@@ -1,7 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 import sqlglot
 from sqlglot import exp
 import httpx
@@ -15,6 +15,32 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# The browser partitions localStorage by scheme + host + port, so reaching this
+# same server as http://localhost:8000 and as http://127.0.0.1:8000 produces two
+# entirely separate stores: two saved schemas, two sets of notes, two query
+# histories, neither aware of the other. Users hit this without ever realising —
+# they open the app by a different name than last time and their library appears
+# to have vanished.
+#
+# The README documents 127.0.0.1, so that is the canonical origin and everything
+# else redirects to it. This is the only place it can be enforced: the front end
+# cannot fix an origin it has already been loaded under.
+CANONICAL_HOST = "127.0.0.1"
+
+
+@app.middleware("http")
+async def canonical_origin_redirect(request, call_next):
+    hostname = request.url.hostname
+    # Leave non-loopback names alone: if this is ever served on a LAN address or
+    # behind a proxy, forcing 127.0.0.1 would redirect the client to its own machine.
+    if hostname in ("localhost", "::1", "0.0.0.0") and hostname != CANONICAL_HOST:
+        target = request.url.replace(hostname=CANONICAL_HOST)
+        # 307 keeps the method and body intact, so a redirected POST /upload
+        # still arrives as a POST with its file.
+        return RedirectResponse(str(target), status_code=307)
+    return await call_next(request)
+
 
 # Dev convenience: index.html/js/**/styles.css change on almost every request
 # during active work, but browsers cache them aggressively by default (no

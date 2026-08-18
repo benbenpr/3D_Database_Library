@@ -19,6 +19,7 @@ function animate() {
     if (homeScreen && homeScreen.style.visibility === 'hidden') {
         if (viewMode === 'walking') {
             updatePlayer(delta);
+            updateShelfLights(player.position.x, player.position.z);
         } else {
             updateCameraTransition(delta);
             updateBookAnim(delta);

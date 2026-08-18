@@ -1,6 +1,11 @@
 // Bookshelf assembly: shelf label texture, the open-book "page" texture, the
 // bookshelf mesh itself, and building the whole library from parsed schema data.
 
+// Shelves must stay under the hall's wall head (HALL_WALL_HEIGHT is 10), with
+// room left over for the floating label above them.
+const MAX_SHELF_HEIGHT = 8.0;
+const BOOKS_PER_SHELF_TARGET = 8;
+
 const OPEN_BOOK_WIDTH = 2.3;
 const OPEN_BOOK_HEIGHT = 1.3;
 
@@ -351,10 +356,27 @@ function createBookshelf(tableData) {
     const width = 4.5;
     const depth = 2.0;
     const shelfHeight = 1.2;
-    // Enough vertical shelf tiers to fit every column, at up to 8 books per shelf
-    const maxBooksPerShelf = 8;
-    const totalShelves = Math.ceil(columnsCount / maxBooksPerShelf) + 1;
+
+    // Tier count is capped by the room, then the books per tier follow from it.
+    //
+    // This used to be the other way round — a fixed eight books per tier, and as
+    // many tiers as that needed — so shelf height grew without limit with the
+    // column count. A 48-column table produced a shelf 10.25 units tall against
+    // a 10-unit wall, and a 90-column one reached 17.45 and stood straight
+    // through the vault. Capping the height and packing tiers tighter keeps a
+    // wide table inside the building.
+    const maxTiers = Math.max(2, Math.floor((MAX_SHELF_HEIGHT - 0.8) / shelfHeight) - 1);
+    const totalShelves = Math.min(maxTiers, Math.ceil(columnsCount / BOOKS_PER_SHELF_TARGET) + 1);
+    const maxBooksPerShelf = Math.max(
+        BOOKS_PER_SHELF_TARGET,
+        Math.ceil(columnsCount / Math.max(1, totalShelves - 1))
+    );
     const height = totalShelves * shelfHeight + 0.8;
+
+    // Book spacing follows from how many have to fit, so a densely packed tier
+    // stays inside the carcass instead of marching out through its side panel.
+    const bookRunWidth = width - 1.0;
+    const bookSpacing = Math.min(0.38, bookRunWidth / maxBooksPerShelf);
 
     const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture, normalMap: woodNormalMap, normalScale: WOOD_NORMAL_SCALE, roughness: 0.6 });
     const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x1b0e07, roughness: 0.8 });
@@ -389,7 +411,7 @@ function createBookshelf(tableData) {
         const shelfIndex = Math.floor(idx / maxBooksPerShelf);
         const colInShelf = idx % maxBooksPerShelf;
 
-        const bookThickness = 0.18 + Math.random() * 0.04;
+        const bookThickness = Math.min(0.18 + Math.random() * 0.04, bookSpacing * 0.92);
         const bookHeight = 0.7 + Math.random() * 0.15;
         const bookDepth = 0.55 + Math.random() * 0.1;
 
@@ -401,8 +423,7 @@ function createBookshelf(tableData) {
 
         const book = createRealisticBookMesh(bookThickness, bookHeight, bookDepth, bookColorHex);
 
-        // Tighter horizontal spacing (0.38 interval) to keep books close together
-        const xPos = -width / 2 + 0.5 + colInShelf * 0.38;
+        const xPos = -width / 2 + 0.5 + colInShelf * bookSpacing;
         const yPos = shelfIndex * shelfHeight + 0.4 + bookHeight / 2 + 0.08;
         const zPos = 0.2;
 
@@ -444,10 +465,6 @@ function createBookshelf(tableData) {
     labelMesh.position.set(0, height + 0.6, 0);
     group.add(labelMesh);
 
-    const shelfLight = new THREE.PointLight(0xffaa44, legacyToCandela(1.6, 14, 2.5), 14, 2);
-    shelfLight.position.set(0, height + 1.2, 1.5);
-    group.add(shelfLight);
-
     addContactShadow(group, 0, 0, width * 0.65);
 
     const hitGeo = new THREE.BoxGeometry(width + 0.5, height + 1, depth + 0.5);
@@ -461,8 +478,92 @@ function createBookshelf(tableData) {
     return { group, height, books: shelfBooks };
 }
 
+// Shelf lighting, as a fixed pool that follows the reader.
+//
+// Each bookshelf used to carry its own PointLight, so the light count grew one
+// for one with the schema — thirty tables meant thirty lights, every one of them
+// priced against every lit fragment by the forward renderer, including the
+// twenty-odd sitting behind you at the far end of a 320-unit nave.
+//
+// The pool size is deliberately fixed rather than "add and remove as needed":
+// changing how many lights are in the scene forces three.js to recompile every
+// material's shader, which stutters far worse than the lights ever cost. Keeping
+// the count constant and only moving the lights avoids that entirely.
+//
+// Intensity is faded by distance rather than switched, so a shelf lights up as
+// you approach instead of popping on, and the light that gets recycled to a
+// nearer shelf has already dimmed to nothing before it is moved.
+const SHELF_LIGHT_POOL_SIZE = 3;
+const SHELF_LIGHT_FULL_RANGE = 10;   // at or under this distance, full brightness
+const SHELF_LIGHT_CUTOFF = 26;       // beyond this, fully faded out
+
+let shelfLightPool = [];
+
+function ensureShelfLightPool() {
+    if (shelfLightPool.length === SHELF_LIGHT_POOL_SIZE) return;
+    shelfLightPool.forEach(light => scene.remove(light));
+    shelfLightPool = [];
+    for (let i = 0; i < SHELF_LIGHT_POOL_SIZE; i++) {
+        const light = new THREE.PointLight(0xffaa44, 0, 14, 2);
+        scene.add(light);
+        shelfLightPool.push(light);
+    }
+}
+
+// Called every frame with the reader's position. `tableObjects` carries each
+// shelf's world position and height, so the pool can be aimed without the
+// shelves needing to know anything about it.
+function updateShelfLights(x, z) {
+    if (!shelfLightPool.length) return;
+
+    const entries = Object.values(tableObjects);
+    if (!entries.length) {
+        shelfLightPool.forEach(light => { light.intensity = 0; });
+        return;
+    }
+
+    const ranked = entries.map(entry => {
+        const pos = entry.group.position;
+        const dx = pos.x - x;
+        const dz = pos.z - z;
+        return { entry, dist: Math.sqrt(dx * dx + dz * dz) };
+    }).sort((a, b) => a.dist - b.dist);
+
+    for (let i = 0; i < shelfLightPool.length; i++) {
+        const light = shelfLightPool[i];
+        const nearest = ranked[i];
+
+        if (!nearest || nearest.dist > SHELF_LIGHT_CUTOFF) {
+            light.intensity = 0;
+            continue;
+        }
+
+        const pos = nearest.entry.group.position;
+        const shelfHeight = nearest.entry.topPosition.y - 0.5;
+        // Sit the light just above and in front of the shelf's face. The shelf
+        // faces the centre line, so "in front" is toward x = 0.
+        const facing = pos.x > 0 ? -1 : 1;
+        light.position.set(pos.x + facing * 1.5, shelfHeight + 1.2, pos.z);
+
+        const fade = 1 - THREE.MathUtils.clamp(
+            (nearest.dist - SHELF_LIGHT_FULL_RANGE) / (SHELF_LIGHT_CUTOFF - SHELF_LIGHT_FULL_RANGE),
+            0, 1
+        );
+        light.intensity = legacyToCandela(1.6, 14, 2.5) * fade;
+    }
+}
+
 function build3DLibrary(schemaData) {
-    Object.values(tableObjects).forEach(obj => scene.remove(obj.group));
+    // Detach the previous library AND forget it. Removing the groups from the
+    // scene used to be the whole of the cleanup, which left every table from
+    // every previously loaded schema in this map for the rest of the session —
+    // invisible, but still answering lookups. The shelf light pool walks this
+    // map to find what to light, so a stale entry aimed a light at a shelf that
+    // no longer exists.
+    Object.keys(tableObjects).forEach(name => {
+        scene.remove(tableObjects[name].group);
+        delete tableObjects[name];
+    });
     interactiveMeshes.length = 0;
     dbQuizHistory = [];
     dbQuizPending = false;
@@ -479,6 +580,7 @@ function build3DLibrary(schemaData) {
     });
 
     buildLibraryEnvironment(count);
+    ensureShelfLightPool();
 
     // Positions come from shelfSlots, which buildLibraryEnvironment (called just
     // above) fills from the bay layout. This used to re-derive a ring here with
