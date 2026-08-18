@@ -2270,3 +2270,106 @@ body {
 #forget-data-result:empty {
     display: none;
 }
+
+/* --- Passphrase modal (js/controller/vaultController.js) ------------------ */
+.vault-box {
+    max-width: 460px;
+}
+
+.vault-explain {
+    color: #bbb;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    margin-bottom: 18px;
+}
+
+.vault-field {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.vault-field span {
+    display: block;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8a8a8a;
+    margin-bottom: 6px;
+}
+
+.vault-field input {
+    width: 100%;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 4px;
+    color: #f0e6cf;
+    font-family: inherit;
+    font-size: 1rem;
+}
+
+.vault-field input:focus {
+    outline: none;
+    border-color: #d4af37;
+}
+
+.vault-error {
+    min-height: 1.2em;
+    margin: 4px 0 12px;
+    color: #e8776a;
+    font-size: 0.85rem;
+}
+
+.vault-error:empty {
+    margin-bottom: 4px;
+}
+
+.vault-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.vault-reset-row {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vault-reset-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #8a7a5a;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-style: italic;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.vault-reset-btn:hover {
+    color: #e8776a;
+}
+
+/* Quiet secondary action on the reader's card, under the primary upload button.
+   Set as a footnote so it does not compete with depositing a file, which is
+   still what most arrivals are here to do. */
+.card-link-btn {
+    background: none;
+    border: none;
+    margin-top: 14px;
+    padding: 4px;
+    color: #7d6642;
+    font-size: 0.8rem;
+    font-style: italic;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.card-link-btn:hover {
+    color: #2e2418;
+}

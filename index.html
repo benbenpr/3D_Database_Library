@@ -55,6 +55,9 @@
                         Deposit a <span class="mono">.sql</span> file
                     </label>
                     <input type="file" id="sql-file" accept=".sql">
+                    <button type="button" id="open-library-btn" class="card-link-btn">
+                        Already have a library here? Open it
+                    </button>
                 </div>
 
                 <div id="loading-container">
@@ -70,6 +73,34 @@
                 <span class="card-barcode"></span>
                 <span class="card-sig">Benjamim Jos&eacute; Barbosa</span>
             </div>
+        </div>
+    </div>
+
+    <!-- PASSPHRASE MODAL — see js/controller/vaultController.js -->
+    <div id="vault-modal" class="modal-overlay">
+        <div class="modal-box vault-box">
+            <h3 id="vault-title">Unlock your library</h3>
+            <p id="vault-explain" class="vault-explain"></p>
+            <form id="vault-form" autocomplete="off">
+                <label class="vault-field">
+                    <span>Passphrase</span>
+                    <input type="password" id="vault-passphrase" autocomplete="new-password" spellcheck="false">
+                </label>
+                <div id="vault-confirm-row" class="vault-field-row">
+                    <label class="vault-field">
+                        <span>Confirm passphrase</span>
+                        <input type="password" id="vault-passphrase-confirm" autocomplete="new-password" spellcheck="false">
+                    </label>
+                </div>
+                <p id="vault-error" class="vault-error" role="alert"></p>
+                <div class="vault-actions">
+                    <button type="submit" id="vault-submit" class="action-btn">Unlock</button>
+                    <button type="button" id="vault-skip" class="secondary-btn">Continue without saving</button>
+                </div>
+                <div id="vault-new-row" class="vault-reset-row">
+                    <button type="button" id="vault-new" class="vault-reset-btn">Start a new session from scratch</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -202,14 +233,19 @@
                         <label for="sql-file-reload" class="action-btn"><img class="btn-icon" src="/objects/kenney_ui-pack/PNG/Extra/Default/icon_repeat_light.png" alt="">Choose SQL File</label>
                         <input type="file" id="sql-file-reload" accept=".sql" style="display:none;">
 
+                        <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/key-password-svgrepo-com.svg" alt="">Open a saved library</h4>
+                        <p class="computer-tab-hint">Unlock a library stored on this browser with its passphrase.</p>
+                        <button type="button" id="open-library-btn-terminal" class="action-btn">Open saved library</button>
+
                         <div id="stored-data-section">
                             <h4 class="ai-chat-heading"><img class="svg-icon" src="/objects/icons_svg/key-password-svgrepo-com.svg" alt="">Stored on this computer</h4>
                             <p class="computer-tab-hint">
                                 So the library is still here when you come back, this browser keeps
                                 your last upload — including the <code>INSERT</code> statements, which
                                 means real rows from your database — plus your notes and query history.
-                                It is unencrypted and it does not expire. On a shared machine, anyone
-                                using this browser profile can see it.
+                                All of it is encrypted with AES-GCM under a key derived from your
+                                passphrase, so it is unreadable on disk without it. The sizes below are
+                                of the encrypted records.
                             </p>
                             <p class="computer-tab-hint stored-origin-line">
                                 Stored against <code id="stored-data-origin"></code> — opening this app
@@ -519,6 +555,7 @@ COMMIT;</pre>
 
     <!-- Model -->
     <script src="js/model/state.js"></script>
+    <script src="js/model/vault.js"></script>
     <script src="js/model/persistence.js"></script>
     <script src="js/model/sqlDatabase.js"></script>
     <script src="js/model/api.js"></script>
@@ -537,6 +574,7 @@ COMMIT;</pre>
     <script src="js/view/hud.js"></script>
 
     <!-- Controller -->
+    <script src="js/controller/vaultController.js"></script>
     <script src="js/controller/inputController.js"></script>
     <script src="js/controller/interactionController.js"></script>
     <script src="js/controller/chatController.js"></script>

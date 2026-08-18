@@ -18,7 +18,14 @@ async function handleFileUpload(file) {
         const data = await parseSqlFile(file);
         await buildSqlDatabase(data.sqlite_statements);
         build3DLibrary(data);
-        saveSchemaToStorage(data);
+
+        // Ask for a passphrase only now — at the point where there is actually
+        // something to protect. Prompting at load, before the user has uploaded
+        // anything, would be asking them to secure an empty room. Declining is
+        // fine: the library works for this session, it just is not written down.
+        if (await ensureVaultOpen('write')) {
+            await saveSchemaToStorage(data);
+        }
 
         if (loadingContainer) loadingContainer.style.display = 'none';
         if (enterBtn) enterBtn.style.display = 'inline-block';
@@ -31,30 +38,56 @@ async function handleFileUpload(file) {
     }
 }
 
-// Restores the last successfully uploaded schema on page load, so refreshing
-// (or coming back later) doesn't force a re-upload the way it used to —
-// notes and SQL history already survived a reload, the schema itself didn't.
-async function restoreSavedSchema() {
-    const saved = loadSchemaFromStorage();
-    if (!saved) return;
+// Opens a previously stored library. Explicit, never automatic.
+//
+// This used to run on page load: if a vault existed the passphrase dialog
+// appeared by itself. That made the app's behaviour at startup depend on whether
+// anything was stored, which told anyone opening it on a shared machine that
+// somebody had used it before — the same inference the vault count used to give
+// away, just made with a different signal.
+//
+// So the app now always starts empty and identical, and a saved library is
+// something you go and fetch. The trade is that returning users take one extra
+// click; the gain is that a fresh install and a machine holding five libraries
+// are indistinguishable until someone proves they hold a key.
+async function openSavedLibrary() {
+    if (!await ensureVaultOpen('open')) return false;
+
+    const saved = await loadSchemaFromStorage();
+    if (!saved) {
+        // The vault opened but held no schema — a library whose upload was never
+        // saved, or one that was cleared. Notes and history may still be there.
+        await loadSqlHistory();
+        if (loadingText) loadingText.textContent = 'That library has no saved schema.';
+        return false;
+    }
 
     if (uploadLabel) uploadLabel.style.display = 'none';
-    if (loadingText) loadingText.textContent = 'Restoring your last session...';
+    if (loadingText) loadingText.textContent = 'Restoring your library...';
     if (loadingContainer) loadingContainer.style.display = 'flex';
 
     try {
         await buildSqlDatabase(saved.sqlite_statements);
         build3DLibrary(saved);
+        // The history only becomes readable once the vault is open.
+        await loadSqlHistory();
         if (loadingContainer) loadingContainer.style.display = 'none';
         if (enterBtn) enterBtn.style.display = 'inline-block';
+        return true;
     } catch (err) {
-        console.error('Could not restore the saved schema:', err);
+        console.error('Could not restore the saved library:', err);
         clearSavedSchema();
         if (loadingContainer) loadingContainer.style.display = 'none';
         if (uploadLabel) uploadLabel.style.display = 'inline-block';
+        return false;
     }
 }
-restoreSavedSchema();
+
+// Both entry points: the card on the way in, and the terminal once inside.
+['open-library-btn', 'open-library-btn-terminal'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => openSavedLibrary());
+});
 
 const sqlFileInput = document.getElementById('sql-file');
 if (sqlFileInput) sqlFileInput.addEventListener('change', (e) => handleFileUpload(e.target.files[0]));

@@ -11,10 +11,10 @@
 // The keys are listed here rather than looked up by prefix so that adding a new
 // one is a deliberate act: a key that is not in this list will not be shown to
 // the user and will not be cleared.
-const STORED_DATA_KEYS = [
-    { key: SCHEMA_STORAGE_KEY, label: 'Uploaded schema and its data' },
-    { key: NOTES_STORAGE_KEY, label: 'Notes' },
-    { key: SQL_HISTORY_STORAGE_KEY, label: 'SQL query history' }
+const STORED_DATA_BASES = [
+    { base: SCHEMA_KEY_BASE, label: 'Uploaded schema and its data' },
+    { base: NOTES_KEY_BASE, label: 'Notes' },
+    { base: SQL_HISTORY_KEY_BASE, label: 'SQL query history' }
 ];
 
 function formatStoredSize(bytes) {
@@ -39,8 +39,26 @@ function renderStoredDataList() {
     const originEl = document.getElementById('stored-data-origin');
     if (originEl) originEl.textContent = window.location.origin;
 
+    // Only ever describes the vault that is currently open. Other people's
+    // libraries on this machine are none of this panel's business, and it could
+    // not read their sizes meaningfully anyway.
+    if (!vaultIsUnlocked()) {
+        // Same reasoning as the unlock dialog: no count, and no distinction
+        // between "nothing here" and "someone else's library is here". Either
+        // would tell the person sitting here something about who else uses this
+        // machine.
+        const li = document.createElement('li');
+        li.className = 'stored-empty';
+        li.textContent = 'Locked. Open your library to see and manage what is stored.';
+        list.appendChild(li);
+        const lockedBtn = document.getElementById('forget-data-btn');
+        if (lockedBtn) lockedBtn.disabled = true;
+        return;
+    }
+
     let anything = false;
-    STORED_DATA_KEYS.forEach(({ key, label }) => {
+    STORED_DATA_BASES.forEach(({ base, label }) => {
+        const key = `${base}_${activeVaultSlot()}`;
         let value = null;
         try {
             value = localStorage.getItem(key);
@@ -55,7 +73,7 @@ function renderStoredDataList() {
         } else {
             anything = true;
             // UTF-16 code units are close enough for an at-a-glance figure.
-            li.textContent = `${label} — ${formatStoredSize(value.length * 2)}`;
+            li.textContent = `${label} — ${formatStoredSize(value.length * 2)} (encrypted)`;
         }
         list.appendChild(li);
     });
@@ -65,8 +83,13 @@ function renderStoredDataList() {
 }
 
 function forgetStoredData() {
+    // Scoped to the vault the user has open. There is deliberately no way to
+    // remove a library you cannot unlock — that is what stops one person on a
+    // shared machine wiping another's.
+    if (!vaultIsUnlocked()) return;
+
     let removed = 0;
-    STORED_DATA_KEYS.forEach(({ key }) => {
+    recordKeysForSlot(activeVaultSlot()).forEach(key => {
         try {
             if (localStorage.getItem(key) !== null) {
                 localStorage.removeItem(key);
@@ -77,7 +100,11 @@ function forgetStoredData() {
         }
     });
 
-    // Clear the in-memory copies too, or the next save would write them straight
+    // The vault record goes too: keeping it would leave a passphrase guarding
+    // records that no longer exist.
+    vaultDestroyActive();
+
+    // Clear the in-memory copies, or the next save would write them straight
     // back and the button would appear to do nothing.
     sqlQueryHistory.length = 0;
     const notesTextarea = document.getElementById('notes-textarea');
@@ -88,8 +115,8 @@ function forgetStoredData() {
     const result = document.getElementById('forget-data-result');
     if (result) {
         result.textContent = removed > 0
-            ? `Cleared for ${window.location.origin}. The library on screen stays until you reload.`
-            : `Nothing was stored for ${window.location.origin}.`;
+            ? 'Your library and its key were removed. What is on screen stays until you reload.'
+            : 'There was nothing stored.';
     }
 }
 

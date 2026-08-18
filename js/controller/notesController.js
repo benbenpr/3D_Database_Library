@@ -1,15 +1,34 @@
 // Notes tab: textarea persistence and the .txt/.pdf download buttons.
 
 const notesTextarea = document.getElementById('notes-textarea');
-if (notesTextarea) {
+
+// Pulls the saved notes in once the vault is open. Called at load (a no-op while
+// still locked) and again by refreshVaultBackedViews() the moment it opens.
+async function loadNotesIntoTextarea() {
+    if (!notesTextarea || !vaultIsUnlocked()) return;
     try {
-        notesTextarea.value = localStorage.getItem(NOTES_STORAGE_KEY) || '';
+        notesTextarea.value = await loadNotesText();
     } catch (e) {
         console.warn('Could not load saved notes:', e);
     }
-    notesTextarea.addEventListener('input', () => {
+}
+
+if (notesTextarea) {
+    loadNotesIntoTextarea();
+
+    // Notes are the one thing a user creates directly here rather than uploading,
+    // so this is the other honest moment to ask for a passphrase. Asked once per
+    // session and only on a real edit — never on load, and never per keystroke.
+    let notesVaultPrompted = false;
+    notesTextarea.addEventListener('input', async () => {
+        if (!vaultIsUnlocked()) {
+            if (notesVaultPrompted) return;
+            notesVaultPrompted = true;
+            // Declining leaves the notes working for this session, unsaved.
+            if (!await ensureVaultOpen('write')) return;
+        }
         try {
-            localStorage.setItem(NOTES_STORAGE_KEY, notesTextarea.value);
+            await saveNotesText(notesTextarea.value);
         } catch (e) {
             console.warn('Could not save notes:', e);
         }
