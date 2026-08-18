@@ -1453,15 +1453,18 @@ body {
 }
 
 /* --- Home screen: a grid of app icons, like a real desktop launcher.
-   A grid (rather than the old left-aligned flex row) spreads the icons
-   across the whole wallpaper area instead of clumping them in one corner. --- */
+   A fixed column count (rather than auto-fit/1fr, which happily packs every
+   icon into one very wide row once the window is maximized) forces a wrap
+   into multiple centered rows, the way a real desktop/phone launcher grid
+   does, regardless of how wide the terminal window is. --- */
 #computer-home-screen {
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(4, 150px);
     grid-auto-rows: min-content;
     align-content: center;
+    justify-content: center;
     justify-items: center;
     gap: 40px 24px;
     padding: 40px 60px;

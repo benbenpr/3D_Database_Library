@@ -62,7 +62,7 @@ function createChandelier() {
         }
     });
 
-    const light = new THREE.PointLight(0xffb26a, 3.5, 30, 1.5);
+    const light = new THREE.PointLight(0xffb26a, 3.5 * PUNCTUAL_INTENSITY_SCALE, 30, 2);
     light.position.set(0, 0, 0);
     light.castShadow = true;
     group.add(light);
@@ -78,7 +78,7 @@ function createChandelier() {
 // shadow map's depth precision on empty space far beyond anything this light
 // can even reach.
 function createChandelierLight(yOffset = 0) {
-    const light = new THREE.PointLight(0xffb26a, 3.5, 30, 1.5);
+    const light = new THREE.PointLight(0xffb26a, 3.5 * PUNCTUAL_INTENSITY_SCALE, 30, 2);
     light.position.set(0, yOffset, 0);
     light.castShadow = true;
     light.shadow.camera.near = 0.3;
@@ -214,6 +214,9 @@ function buildLibraryEnvironment(tableCount) {
     const archHeight = vaultRadius * 0.45;
 
     roomBounds = { width: roomWidth, depth: roomDepth };
+    // The room's footprint is only known here, and the skylight's shadow frustum
+    // has to be fitted to it (see fitSkylightShadow in sceneSetup.js).
+    fitSkylightShadow(roomWidth, roomDepth);
     obstacles = [];
 
     const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture, normalMap: woodNormalMap, normalScale: WOOD_NORMAL_SCALE, roughness: 0.5 });
@@ -287,7 +290,7 @@ function buildLibraryEnvironment(tableCount) {
     portrait.position.set(0, wallHeight * 0.55, -roomDepth / 2 + 0.62);
     libraryRoomGroup.add(portrait);
 
-    const portraitLight = new THREE.SpotLight(0xffcf9e, 1.4, 9, Math.PI / 7, 0.6);
+    const portraitLight = new THREE.SpotLight(0xffcf9e, 1.4 * PUNCTUAL_INTENSITY_SCALE, 9, Math.PI / 7, 0.6, 2);
     portraitLight.position.set(0, wallHeight * 0.55 + 2.2, -roomDepth / 2 + 3);
     portraitLight.target = portrait;
     libraryRoomGroup.add(portraitLight);
@@ -297,6 +300,7 @@ function buildLibraryEnvironment(tableCount) {
     // recorded at the midpoint between each pair (filled in below).
     const beamSpacing = 10;
     const wallDecorSlots = [];
+    let bayIndex = 0;
     for (let z = -roomDepth / 2 + 5; z <= roomDepth / 2 - 5; z += beamSpacing) {
         const colGeo = new THREE.BoxGeometry(1.2, wallHeight, 1.2);
         const leftCol = new THREE.Mesh(colGeo, darkBeamMat);
@@ -309,15 +313,12 @@ function buildLibraryEnvironment(tableCount) {
         libraryRoomGroup.add(rightCol);
         obstacles.push({ x: rightCol.position.x, z: rightCol.position.z, radius: 0.9 });
 
-        // Slight intensity/reach jitter per sconce — identical, evenly-spaced lights
-        // read as artificial; real candlelight/gas lamps never match exactly.
-        const leftSconce = new THREE.PointLight(0xffb26a, 0.55 + Math.random() * 0.3, 9 + Math.random() * 4);
-        leftSconce.position.set(-roomWidth / 2 + 2, wallHeight * 0.5, z);
-        libraryRoomGroup.add(leftSconce);
-
-        const rightSconce = new THREE.PointLight(0xffb26a, 0.55 + Math.random() * 0.3, 9 + Math.random() * 4);
-        rightSconce.position.set(roomWidth / 2 - 2, wallHeight * 0.5, z);
-        libraryRoomGroup.add(rightSconce);
+        // Wall sconces. Every bay gets a visible fixture, but only every other bay
+        // gets a real PointLight — see addWallSconce for why.
+        const lit = (bayIndex % 2) === 0;
+        addWallSconce(libraryRoomGroup, -roomWidth / 2, wallHeight * 0.5, z, 1, lit);
+        addWallSconce(libraryRoomGroup, roomWidth / 2, wallHeight * 0.5, z, -1, lit);
+        bayIndex++;
 
         const midZ = z + beamSpacing / 2;
         if (midZ <= roomDepth / 2 - 5) wallDecorSlots.push(midZ);
@@ -326,7 +327,12 @@ function buildLibraryEnvironment(tableCount) {
     // Fill the wall bays between columns with windows, paintings, and (nearest the
     // desk) a bulletin board — alternating so the two side walls don't mirror exactly.
     const daytime = new Date().getHours() >= 6 && new Date().getHours() < 19;
+    // Keep the room's own lighting in step with what the windows show.
+    applyTimeOfDay(daytime);
     const dayWindowTexture = createWindowViewTexture(daytime);
+    // Only every other window carries a real light — same reasoning as the
+    // sconces in addWallSconce. The glass is emissive either way.
+    let windowIndex = 0;
     let boardSlotIndex = -1;
     let boardSlotDist = Infinity;
     wallDecorSlots.forEach((z, i) => {
@@ -338,15 +344,15 @@ function buildLibraryEnvironment(tableCount) {
     wallDecorSlots.forEach((z, i) => {
         if (i === boardSlotIndex) {
             addBulletinBoard(libraryRoomGroup, -roomWidth / 2, paintingY, z, 1);
-            addWindow(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1, dayWindowTexture, daytime);
+            addWindow(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1, dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
             addCurtains(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1);
         } else if (i % 2 === 0) {
-            addWindow(libraryRoomGroup, -roomWidth / 2, windowSillY, z, 1, dayWindowTexture, daytime);
+            addWindow(libraryRoomGroup, -roomWidth / 2, windowSillY, z, 1, dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
             addCurtains(libraryRoomGroup, -roomWidth / 2, windowSillY, z, 1);
             addWallPainting(libraryRoomGroup, roomWidth / 2, paintingY, z, -1, i % 3);
         } else {
             addWallPainting(libraryRoomGroup, -roomWidth / 2, paintingY, z, 1, i % 3);
-            addWindow(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1, dayWindowTexture, daytime);
+            addWindow(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1, dayWindowTexture, daytime, (windowIndex++ % 2) === 0);
             addCurtains(libraryRoomGroup, roomWidth / 2, windowSillY, z, -1);
         }
     });
@@ -481,7 +487,7 @@ function createPortraitTexture() {
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, 256, 320);
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 // A handful of varied small paintings (bust / emblem / landscape) so the walls
@@ -562,7 +568,7 @@ function createGenericPaintingTexture(variant) {
     ctx.fillStyle = vign;
     ctx.fillRect(0, 0, 220, 280);
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 // Only 3 painting variants exist, and every placement is a fresh canvas draw
@@ -578,6 +584,66 @@ function getPaintingTexture(variant) {
 // face sits half a unit out from center — anything mounted with a smaller offset than
 // that ends up buried inside the solid wall and never renders.
 const WALL_HALF_THICKNESS = 0.5;
+
+// Wall sconce: a brass bracket and a glowing glass globe mounted on a side wall.
+//
+// Previously these were bare PointLights floating in mid-air with no fixture, two
+// per structural bay. In a hall sized for a dozen tables that came to roughly two
+// dozen point lights on the side walls alone, and three.js's forward renderer
+// prices every light against every lit fragment — which is a large part of why so
+// little in the room could afford to cast a shadow.
+//
+// The fix is to separate what you *see* from what actually lights the room. Every
+// bay gets the fixture, including the emissive globe that bloom picks up, so the
+// wall still reads as evenly lit. Only alternate bays get a real PointLight, at
+// roughly double the old reach so the coverage stays continuous. Halving the
+// count is invisible in the render and halves the per-fragment cost.
+function addWallSconce(group, wallX, y, z, facingSign, lit) {
+    const inner = wallX + facingSign * WALL_HALF_THICKNESS;
+
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.35 });
+
+    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.28), brassMat);
+    backPlate.position.set(inner + facingSign * 0.04, y, z);
+    group.add(backPlate);
+
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 8), brassMat);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(inner + facingSign * 0.26, y + 0.12, z);
+    group.add(arm);
+
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.07, 0.14, 12), brassMat);
+    cup.position.set(inner + facingSign * 0.46, y + 0.2, z);
+    group.add(cup);
+
+    // Emissive, not lit — this is the part the eye reads as "there is a lamp here",
+    // and it costs nothing per fragment. emissiveIntensity is set above the bloom
+    // pass's threshold so the globe blooms like the chandelier's candles do.
+    const globeMat = new THREE.MeshStandardMaterial({
+        color: 0xffdcb0,
+        emissive: 0xffb26a,
+        emissiveIntensity: 2.6,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 0.9
+    });
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), globeMat);
+    globe.position.set(inner + facingSign * 0.46, y + 0.33, z);
+    group.add(globe);
+
+    if (!lit) return;
+
+    // Intensity/reach jitter, kept from the original: identical evenly-spaced
+    // lights read as artificial, and real flames never match each other exactly.
+    const sconce = new THREE.PointLight(
+        0xffb26a,
+        (1.1 + Math.random() * 0.6) * PUNCTUAL_INTENSITY_SCALE,
+        18 + Math.random() * 6,
+        2
+    );
+    sconce.position.set(inner + facingSign * 1.1, y + 0.35, z);
+    group.add(sconce);
+}
 
 // Mounts a framed painting flush against a side wall, facing into the room.
 function addWallPainting(group, wallX, y, z, facingSign, variant) {
@@ -644,7 +710,7 @@ function createBulletinBoardTexture() {
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, 248, 184);
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 function addBulletinBoard(group, wallX, y, z, facingSign) {
@@ -788,7 +854,7 @@ function createWindowViewTexture(daytime) {
     ctx.closePath();
     ctx.fill();
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 // Shared Gothic-arch outline: a rectangular body topped with a rounded arch,
@@ -822,7 +888,7 @@ function normalizeShapeUVs(geometry) {
     uv.needsUpdate = true;
 }
 
-function addWindow(group, wallX, y, z, facingSign, viewTexture, daytime) {
+function addWindow(group, wallX, y, z, facingSign, viewTexture, daytime, lit = true) {
     const inner = wallX + facingSign * WALL_HALF_THICKNESS;
     const winWidth = 2.3, straightH = 2.7, archH = 1.15;
     const rotY = facingSign > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -880,9 +946,17 @@ function addWindow(group, wallX, y, z, facingSign, viewTexture, daytime) {
     sill.castShadow = true;
     group.add(sill);
 
-    const winLight = new THREE.PointLight(daytime ? 0xbfe3ff : 0x30407a, daytime ? 0.6 : 0.35, 8);
-    winLight.position.set(inner + facingSign * 2, y + straightH * 0.6, z);
-    group.add(winLight);
+    // Doubled in strength and reach to cover for the unlit windows between these.
+    if (lit) {
+        const winLight = new THREE.PointLight(
+            daytime ? 0xbfe3ff : 0x30407a,
+            (daytime ? 1.2 : 0.7) * PUNCTUAL_INTENSITY_SCALE,
+            16,
+            2
+        );
+        winLight.position.set(inner + facingSign * 2, y + straightH * 0.6, z);
+        group.add(winLight);
+    }
 }
 
 // Curtains hung open at the sides of a window (dimensions must match addWindow's
@@ -1140,7 +1214,7 @@ function addSceneClutter(group, radius, shelfPositions = []) {
 
         const tableGroup = createDetailedTable(tableMat);
 
-        const tableLamp = new THREE.PointLight(0xffcf9e, 0.65, 8);
+        const tableLamp = new THREE.PointLight(0xffcf9e, 0.65 * PUNCTUAL_INTENSITY_SCALE, 8, 2);
         tableLamp.position.set(0, 1.4, 0);
         tableGroup.add(tableLamp);
 

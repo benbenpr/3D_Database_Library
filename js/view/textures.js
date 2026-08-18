@@ -1,6 +1,36 @@
 // Procedural canvas texture generators shared across the scene: wood, book
 // covers/spines/pages, sky, dust motes, and a soft contact-shadow blob.
 
+// Every canvas in this file is painted with sRGB colour values, but three.js
+// assumes LinearEncoding unless told otherwise — so an undeclared texture gets
+// treated as if its midtones were already linear, which is what washed the
+// whole scene out. Colour maps go through here; normal maps must NOT, since
+// their RGB channels encode a vector, not a colour.
+// Anisotropy is set here too: it is a per-texture property, and without it any
+// tiled surface viewed at a grazing angle (the floor, above all) shimmers.
+// This file runs before sceneSetup.js creates the renderer, so the hardware's
+// max anisotropy isn't known yet at the point the shared wood/page textures are
+// built. Colour textures are therefore registered here and back-filled by
+// applyMaxAnisotropy() once the renderer exists.
+let maxAnisotropy = 1;
+const colorTextures = [];
+
+function colorCanvasTexture(canvas) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = maxAnisotropy;
+    colorTextures.push(tex);
+    return tex;
+}
+
+function applyMaxAnisotropy(value) {
+    maxAnisotropy = value;
+    colorTextures.forEach(tex => {
+        tex.anisotropy = value;
+        tex.needsUpdate = true;
+    });
+}
+
 // Derives a tangent-space normal map from a canvas's luminance, so flat procedural
 // textures (wood grain, grime) actually catch light instead of looking painted-on.
 // `wrap` uses toroidal edge lookup for seamlessly-tiled textures (the wood); `outScale`
@@ -85,7 +115,7 @@ function createSoftShadowTexture() {
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 let softShadowTexture = null;
@@ -126,7 +156,7 @@ function createWoodTexture() {
         ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
 
-    const texture = new THREE.CanvasTexture(canvas);
+    const texture = colorCanvasTexture(canvas);
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(4, 4);
@@ -171,7 +201,7 @@ function createBookCoverTexture(baseHex) {
         ctx.fillRect(cx - 100, cy - 100, 200, 200);
     }
 
-    const map = new THREE.CanvasTexture(canvas);
+    const map = colorCanvasTexture(canvas);
     const normalMap = canvasToNormalMap(canvas, 1.4, { outScale: 0.4 });
     return { map, normalMap };
 }
@@ -213,7 +243,7 @@ function createBookSpineTexture(baseHex) {
     ctx.fillStyle = creaseR;
     ctx.fillRect(110, 0, 18, 512);
 
-    const map = new THREE.CanvasTexture(canvas);
+    const map = colorCanvasTexture(canvas);
     const normalMap = canvasToNormalMap(canvas, 1.4, { outScale: 0.4 });
     return { map, normalMap };
 }
@@ -232,7 +262,7 @@ function createBookPagesTexture() {
         ctx.fillRect(0, y, 128, 1);
     }
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 function createSkyTexture() {
@@ -265,7 +295,7 @@ function createSkyTexture() {
         ctx.fill();
     }
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 function createDustTexture() {
@@ -279,7 +309,7 @@ function createDustTexture() {
     grad.addColorStop(1, 'rgba(255,224,180,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 32, 32);
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 const { map: woodTexture, normalMap: woodNormalMap } = createWoodTexture();

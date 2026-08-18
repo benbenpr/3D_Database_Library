@@ -40,7 +40,7 @@ function openComputerApp(tabName, label) {
 function showComputerHome() {
     clearTimeout(computerAppLoadTimer);
     hideComputerAppLoading();
-    document.getElementById('computer-home-screen').style.display = 'flex';
+    document.getElementById('computer-home-screen').style.display = 'grid';
     document.getElementById('computer-gui-body').style.display = 'none';
     document.querySelectorAll('.computer-tab-panel').forEach(panel => panel.classList.remove('active'));
     document.getElementById('computer-home-btn').style.display = 'none';

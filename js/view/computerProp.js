@@ -8,9 +8,13 @@ const monitorAluTexture = new THREE.TextureLoader().load(
 );
 monitorAluTexture.wrapS = THREE.RepeatWrapping;
 monitorAluTexture.wrapT = THREE.RepeatWrapping;
+// Photographic JPEGs are sRGB; left undeclared they get read as linear and the
+// monitor's brushed metal comes out milky against the rest of the scene.
+monitorAluTexture.encoding = THREE.sRGBEncoding;
 const monitorDesktopTexture = new THREE.TextureLoader().load(
     encodeURI("/objects/24-inch-led-cinema-display_max/RenderStuff_Apple_Mac_24'_monitor_desktop.jpg")
 );
+monitorDesktopTexture.encoding = THREE.sRGBEncoding;
 
 // Returns both the group (to place in the scene) and an invisible, generously-sized
 // hitbox mesh (so it's easy to click from across the desk, like the bookshelf hitboxes).
@@ -47,7 +51,7 @@ function createComputerProp() {
     screen.position.set(0, 0.42, 0.017);
     group.add(screen);
 
-    const screenGlow = new THREE.PointLight(0x1fb6ff, 0.6, 2.2);
+    const screenGlow = new THREE.PointLight(0x1fb6ff, 0.6 * PUNCTUAL_INTENSITY_SCALE, 2.2, 2);
     screenGlow.position.set(0, 0.42, 0.3);
     group.add(screenGlow);
 

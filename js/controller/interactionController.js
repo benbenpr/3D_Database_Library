@@ -452,7 +452,7 @@ function highlightShelf(tableName) {
 
     // A gentle fill light — enough to make the shelf read as "lit up" without
     // washing out its own materials the way a full-emissive swap would.
-    const light = new THREE.PointLight(0xffffff, 1.6, 10);
+    const light = new THREE.PointLight(0xffffff, 1.6 * PUNCTUAL_INTENSITY_SCALE, 10, 2);
     light.position.set(0, height * 0.5, 1.5);
     marker.add(light);
 

@@ -22,7 +22,7 @@ function createTextTexture(text) {
     ctx.textBaseline = 'middle';
     ctx.fillText(text.toUpperCase(), canvas.width / 2, canvas.height / 2);
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 function wrapText(ctx, text, centerX, centerY, maxWidth, lineHeight) {
@@ -112,7 +112,7 @@ function createBookPageTexture(tableName, column, relation) {
     ctx.lineWidth = 2;
     ctx.strokeRect(canvas.width / 2 + 20, 30, canvas.width / 2 - 50, canvas.height - 60);
 
-    return new THREE.CanvasTexture(canvas);
+    return colorCanvasTexture(canvas);
 }
 
 // Facing: +Z (spine outwards towards viewer), +X/-X (side covers), -Z (paper pages edge)
@@ -233,7 +233,7 @@ function createBookshelf(tableData) {
     labelMesh.position.set(0, height + 0.6, 0);
     group.add(labelMesh);
 
-    const shelfLight = new THREE.PointLight(0xffaa44, 1.6, 14);
+    const shelfLight = new THREE.PointLight(0xffaa44, 1.6 * PUNCTUAL_INTENSITY_SCALE, 14, 2);
     shelfLight.position.set(0, height + 1.2, 1.5);
     group.add(shelfLight);
 
