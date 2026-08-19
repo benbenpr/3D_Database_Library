@@ -5,11 +5,15 @@ const loadingContainer = document.getElementById('loading-container');
 const loadingText = document.getElementById('loading-text');
 const enterBtn = document.getElementById('enter-btn');
 const uploadLabel = document.getElementById('upload-label');
+const sampleBtn = document.getElementById('sample-library-btn');
 
-async function handleFileUpload(file) {
+// `persist` is what separates a real deposit from the sample library: a real
+// upload is something the reader may want back tomorrow, the sample is not.
+async function handleFileUpload(file, { persist = true } = {}) {
     if (!file) return;
 
     if (uploadLabel) uploadLabel.style.display = 'none';
+    if (sampleBtn) sampleBtn.style.display = 'none';
     if (enterBtn) enterBtn.style.display = 'none';
     if (loadingText) loadingText.textContent = 'Creating library...';
     if (loadingContainer) loadingContainer.style.display = 'flex';
@@ -23,7 +27,7 @@ async function handleFileUpload(file) {
         // something to protect. Prompting at load, before the user has uploaded
         // anything, would be asking them to secure an empty room. Declining is
         // fine: the library works for this session, it just is not written down.
-        if (await ensureVaultOpen('write')) {
+        if (persist && await ensureVaultOpen('write')) {
             await saveSchemaToStorage(data);
         }
 
@@ -34,6 +38,7 @@ async function handleFileUpload(file) {
         console.error(err);
         if (loadingContainer) loadingContainer.style.display = 'none';
         if (uploadLabel) uploadLabel.style.display = 'inline-block';
+        if (sampleBtn) sampleBtn.style.display = 'inline-block';
         alert("Error parsing .SQL file.");
     }
 }
@@ -88,6 +93,38 @@ async function openSavedLibrary() {
     const btn = document.getElementById(id);
     if (btn) btn.addEventListener('click', () => openSavedLibrary());
 });
+
+// The sample library.
+//
+// The whole app was gated on a .sql export the arrival had to already own, which
+// almost nobody meeting it for the first time does — they got the entrance card
+// and no way past it. This is the way in for them.
+//
+// It goes through handleFileUpload rather than a path of its own, so the sample
+// is uploaded, parsed, transpiled and built by exactly the same code as a real
+// file. There is no second code path to keep in step, and no way for the sample
+// to keep working while real uploads are broken.
+//
+// Not persisted, deliberately: being asked to invent a passphrase before seeing
+// a single shelf is exactly the friction the sample exists to remove, and a
+// throwaway demo is not worth protecting. A reader who then deposits a file of
+// their own still gets the prompt, at the point where there is something to keep.
+if (sampleBtn) {
+    sampleBtn.addEventListener('click', async () => {
+        try {
+            const res = await fetch('/samples/example.sql');
+            if (!res.ok) throw new Error(`Sample fetch failed with ${res.status}`);
+            const sql = await res.text();
+            const file = new File([sql], 'example.sql', { type: 'application/sql' });
+            await handleFileUpload(file, { persist: false });
+        } catch (err) {
+            console.error('Could not load the sample library:', err);
+            if (uploadLabel) uploadLabel.style.display = 'inline-block';
+            if (sampleBtn) sampleBtn.style.display = 'inline-block';
+            alert('Could not load the sample library.');
+        }
+    });
+}
 
 const sqlFileInput = document.getElementById('sql-file');
 if (sqlFileInput) sqlFileInput.addEventListener('change', (e) => handleFileUpload(e.target.files[0]));

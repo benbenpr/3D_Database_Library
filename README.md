@@ -31,7 +31,9 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 *(macOS/Linux: use `python3` if `python` isn't aliased to Python 3.)*
 
-Open **http://127.0.0.1:8000**, upload a `.sql` file (or use one of your own schema exports), and click **Enter Library**.
+Open **http://127.0.0.1:8000**. From the reader's card you can either **Browse a sample** — a small lending-library database that ships with the project, if you don't have a schema handy — or **Deposit a `.sql` file** of your own. Then click **Enter the Reading Room**.
+
+The sample is loaded through exactly the same upload, parse and transpile path as a real file, so what you see is the app working, not a canned demo. It isn't saved to a vault, since there's nothing there worth a passphrase.
 
 ## Manual setup
 
@@ -58,3 +60,4 @@ Any standard `.sql` export with `CREATE TABLE` statements (and optionally `INSER
 - `index.html` / `styles.css` — app shell and styling.
 - `js/model/`, `js/view/`, `js/controller/` — the frontend (Three.js scene, UI, and app logic).
 - `objects/` — downloaded 3D models, textures, UI icon packs, and cursors used throughout the scene.
+- `samples/example.sql` — the sample schema behind **Browse a sample**, written in MySQL syntax so it exercises the transpilation (`ENUM`, `AUTO_INCREMENT`, `DECIMAL`) rather than just being SQL that SQLite could already run.

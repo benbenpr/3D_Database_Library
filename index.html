@@ -51,9 +51,14 @@
 
             <div class="card-actions">
                 <div class="action-row">
-                    <label for="sql-file" class="upload-btn" id="upload-label">
-                        Deposit a <span class="mono">.sql</span> file
-                    </label>
+                    <div class="action-pair">
+                        <label for="sql-file" class="upload-btn" id="upload-label">
+                            Deposit a <span class="mono">.sql</span> file
+                        </label>
+                        <button type="button" id="sample-library-btn" class="upload-btn upload-btn--ghost">
+                            Browse a sample
+                        </button>
+                    </div>
                     <input type="file" id="sql-file" accept=".sql">
                     <button type="button" id="open-library-btn" class="card-link-btn">
                         Already have a library here? Open it

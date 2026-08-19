@@ -277,6 +277,28 @@ body {
     color: #fff6e2;
 }
 
+/* The two ways in, side by side. Anyone arriving without a .sql export of their
+   own — which is most first-time arrivals — previously had no way to see
+   anything at all, so the sample is a peer of the upload rather than a
+   footnote. Hollow rather than solid so the two do not fight for the eye, and
+   so the reader's own file stays the one the card is really asking for. */
+.action-pair {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.upload-btn--ghost {
+    background: none;
+    color: #2e2418;
+}
+
+.upload-btn--ghost:hover {
+    background: #2e2418;
+    color: #f0e6cf;
+}
+
 .upload-btn .mono {
     text-transform: none;
 }

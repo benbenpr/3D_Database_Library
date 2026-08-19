@@ -6,6 +6,11 @@ import sqlglot
 from sqlglot import exp
 import httpx
 import asyncio
+from pathlib import Path
+
+# Resolved from this file rather than the process CWD, so the server serves the
+# project's own assets no matter which directory uvicorn was launched from.
+BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="Database 3D Library Parser")
 
@@ -319,8 +324,32 @@ async def explain_relation(data: dict):
 
 
 # Servir o Frontend diretamente
-@app.get("/")
-async def read_index():
-    return FileResponse("index.html")
+#
+# Only the directories below are public. This used to be a single
+# `app.mount("/", StaticFiles(directory="."))`, which served the entire project
+# root: `GET /main.py` returned this file, and `GET /.git/config` handed out the
+# repository itself, history included. On loopback that is invisible; the moment
+# this is hosted anywhere it is a full source-and-history leak.
+#
+# Listing the public directories explicitly inverts the default, so anything
+# added to the project later is private until someone deliberately publishes it.
+# The three files at the root that the page needs are served by name.
+PUBLIC_DIRS = ("js", "objects", "samples")
+PUBLIC_FILES = {
+    "/": "index.html",
+    "/index.html": "index.html",
+    "/styles.css": "styles.css",
+}
 
-app.mount("/", StaticFiles(directory="."), name="static")
+
+def _serve_root_file(name: str):
+    async def handler():
+        return FileResponse(BASE_DIR / name)
+    return handler
+
+
+for route, filename in PUBLIC_FILES.items():
+    app.get(route, include_in_schema=False)(_serve_root_file(filename))
+
+for directory in PUBLIC_DIRS:
+    app.mount(f"/{directory}", StaticFiles(directory=BASE_DIR / directory), name=directory)
